@@ -13,7 +13,8 @@ more way in. Frames are added and removed in reframe; Home Assistant follows wit
 - Home Assistant **2026.10** or later.
 - For the screen, brightness and slideshow controls: kiosk frames on agent **0.5.0** or later.
   Older frames get the rest; the controls appear by themselves once the frame updates.
-- For Home Assistant frames (shown by a card on a dashboard): reframe **0.2.0** or later.
+- For Home Assistant frames (the [reframe frame card](#the-reframe-frame-card) on a dashboard):
+  reframe **0.2.0** or later.
 
 ## Install
 
@@ -97,6 +98,36 @@ It gets the album select, the slideshow settings above, *Status* and *Photos*, a
 
 Not being on a screen is normal for these frames: *Status* is then `off` ("Not on screen"), never
 a warning, and the device stays available.
+
+### The reframe frame card
+
+The integration brings a dashboard card that plays a Home Assistant frame's slideshow, with the
+frame's albums and settings from reframe: crossfades, photo pairs, orientation, space around
+photos, the date taken, and videos. Nothing to add in HACS or under Resources: the card is there
+once the integration is set up (reload the browser after installing or updating).
+
+1. Edit a dashboard and click **Add card → reframe frame**.
+2. Pick a frame. The list shows only Home Assistant frames, grouped by server when you have more
+   than one.
+3. Or pick **New frame…**: give it a name and, if reframe has albums, choose the album it shows
+   (**Every album** by default), then **Add frame**. The integration adds the frame in reframe,
+   its device appears in Home Assistant, and the card shows it. Adding a frame needs an
+   administrator.
+
+In YAML:
+
+```yaml
+type: custom:reframe-frame-card
+entry_id: 01JXYZ...      # the reframe server's config entry
+frame_id: f-4a4a4a
+aspect_ratio: "16:9"     # optional; like "4:3" or "1.5"
+```
+
+The card keeps its aspect ratio (16:9 unless set) in a masonry view and fills its space in a
+panel view or a section with a set height. While the card is
+on screen it checks in with reframe every minute and when the photo changes, so the frame's
+*Showing* sensor counts it; a browser tab in the background doesn't count. If the frame is
+removed from reframe or reframe can't be reached, the card says so and keeps trying.
 
 ### Kiosk frames
 
@@ -192,7 +223,10 @@ from Home Assistant while the frame is still in reframe.
 
 Home Assistant frames are played by the dashboard card, which never talks to reframe itself: the
 integration passes the playlist, photos and videos (with range requests), check-ins and the
-slideshow engine through views under `/api/reframe/`, behind Home Assistant's login. So reframe's
+slideshow engine through views under `/api/reframe/`, behind Home Assistant's login. The card
+loads reframe's slideshow engine (the same code reframe's own slideshow page runs) and the photos
+and videos from paths Home Assistant signs for an hour. The card itself is served from
+`/reframe_static/` and added to every dashboard by the integration. So reframe's
 address, token and frame keys never reach the browser, and an `https` dashboard has no mixed
 content.
 
@@ -208,7 +242,9 @@ python3.14 -m venv .venv
 ```
 
 The tests run against a fake reframe server (see `tests/conftest.py` and `tests/fixtures/`),
-modelled on reframe's `docs/api.md`.
+modelled on reframe's `docs/api.md`. The card is plain JavaScript with no build step
+(`custom_components/reframe/frontend/`); with Node.js installed, the tests also run its tests in
+`tests/js/` (`node --test tests/js/card.test.mjs`).
 
 ## License
 

@@ -3,7 +3,7 @@
   "name": "reframe",
   "codeowners": ["@ory-the-human"],
   "config_flow": true,
-  "dependencies": ["http", "websocket_api"],
+  "dependencies": ["frontend", "http", "websocket_api"],
   "documentation": "https://github.com/ory-the-human/reframe-homeassistant",
   "integration_type": "hub",
   "iot_class": "local_polling",
