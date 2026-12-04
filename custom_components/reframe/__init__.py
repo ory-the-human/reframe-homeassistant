@@ -9,6 +9,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
 from .api import ReframeClient
+from .card import async_register_card
 from .const import DOMAIN
 from .coordinator import ReframeConfigEntry, ReframeCoordinator
 from .entity import frame_device_info, server_device_info
@@ -36,10 +37,11 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register the integration's actions, and the views and commands for the dashboard card."""
+    """Register the integration's actions, and the dashboard card with its views and commands."""
     async_setup_services(hass)
     async_register_views(hass)
     async_register_commands(hass)
+    await async_register_card(hass)
     return True
 
 

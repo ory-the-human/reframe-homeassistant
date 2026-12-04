@@ -10,15 +10,17 @@ from typing import Any
 
 from aiohttp import ClientConnectionError
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import MockConfigEntry, MockModule, mock_integration
 from pytest_homeassistant_custom_component.test_util.aiohttp import (
     AiohttpClientMocker,
     AiohttpClientMockResponse,
 )
 
 from custom_components.reframe.const import DOMAIN
+from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL, UrlManager
 from homeassistant.const import CONF_TOKEN, CONF_URL
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.typing import ConfigType
 
 URL = "http://192.168.1.10:1992"
 TOKEN = "rf_good"
@@ -46,8 +48,17 @@ def fixture(name: str) -> Any:
 
 
 @pytest.fixture(autouse=True)
-def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
-    """Load custom_components/ in every test."""
+def auto_enable_custom_integrations(enable_custom_integrations: None, hass: HomeAssistant) -> None:
+    """Load custom_components/ in every test, with a stand-in for the frontend.
+
+    The real frontend needs the frontend's files installed; the card only adds a module URL to it.
+    """
+
+    async def setup_frontend(hass: HomeAssistant, config: ConfigType) -> bool:
+        hass.data[DATA_EXTRA_MODULE_URL] = UrlManager(lambda *_: None, [])
+        return True
+
+    mock_integration(hass, MockModule("frontend", async_setup=setup_frontend))
 
 
 class FakeReframe:
