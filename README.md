@@ -1,0 +1,142 @@
+# reframe for Home Assistant
+
+A Home Assistant integration for [reframe](https://github.com/ory-the-human/reframe), the
+self-hosted photo frame server. It shows each frame as a device, with what it shows now, its
+screen, brightness and album, and the server's syncs and updates.
+
+Frames never depend on Home Assistant: reframe runs them on its own, and this integration is one
+more way in. Frames are added and removed in reframe; Home Assistant follows within seconds.
+
+## Requirements
+
+- reframe **0.1.9** or later (the first release with API tokens and a server id).
+- Home Assistant **2026.10** or later.
+- For the screen, brightness and slideshow controls: kiosk frames on agent **0.5.0** or later.
+  Older frames get the rest; the controls appear by themselves once the frame updates.
+
+## Install
+
+### With HACS
+
+1. In HACS, open the menu (⋮) → **Custom repositories**.
+2. Add `https://github.com/ory-the-human/reframe-homeassistant` with the type **Integration**.
+3. Find **reframe** in HACS, download it, and restart Home Assistant.
+
+### By hand
+
+Copy `custom_components/reframe` into your Home Assistant's `config/custom_components/`, then
+restart Home Assistant.
+
+## Set up
+
+1. In reframe, open **Settings → API tokens** and make a token named, say, "Home Assistant"
+   (or run `reframe token create "Home Assistant"` on the server). Copy it: it starts with
+   `rf_` and is shown only once.
+2. In Home Assistant, reframe servers on your network show up under **Settings → Devices &
+   services → Discovered**. Click **Add** and paste the token.
+
+   Not discovered? (Discovery needs host networking when reframe runs in Docker, and is off
+   with `DISCOVERY=0`.) Click **Add integration → reframe** and enter the server's address, like
+   `http://192.168.1.10:1992`, and the token.
+
+A server without a password (`WEB_PASSWORD`) needs no token; leave the field empty.
+
+If the token is revoked, Home Assistant asks for a new one (**Reconfigure** on the integration
+also changes the address or token). The integration knows a server by its id, so a server that
+moves to a new address, or is restored from a backup on new hardware, stays the same server.
+
+## Devices and entities
+
+One device for the server, and one per frame below it. Entities appear only for what the server
+and the frame report, so a browser slideshow gets fewer than a kiosk frame.
+
+### Server
+
+| Entity | What it is |
+|---|---|
+| Sync albums (button) | Syncs every album now. |
+| Syncing (binary sensor) | On while a sync runs. |
+| Sync problem (binary sensor) | On when the last sync had an error or a frame failed; `error` attribute. |
+| Last sync (sensor) | When the last sync finished; `error`, `frames` and `frames_failed` attributes. |
+| Frame agent (update) | The agent release kiosk frames run. **Install** approves a newer release when it works with this server. |
+| Server (update) | reframe's own version and whether a newer one is out. Update reframe itself the way you installed it. |
+
+### Every frame
+
+| Entity | What it is |
+|---|---|
+| Album (select) | **Every album** or one album. A frame showing several albums shows no option (the `albums` attribute lists them); picking one shows only that album. |
+| Status (sensor) | `ok`, `warn`, `error` or `off`, as the frame's card in reframe; `text` attribute. |
+| Photos (sensor) | Files on the frame after the last sync. |
+
+### Kiosk frames
+
+| Entity | What it is | Needs |
+|---|---|---|
+| *Frame name* (media player) | The slideshow: play, pause, next, previous. Playing, paused, or off while the screen is off. Its picture is the photo on screen. | slideshow control |
+| Now showing (image) | The photo on screen (a still for a video). | slideshow control |
+| Last screenshot (image, diagnostic) | The frame's last screenshot. | |
+| Take screenshot (button, diagnostic) | Asks for a new screenshot; it arrives in a few seconds. | |
+| Restart (button, config) | Reboots the frame. | |
+| Screen (switch) | The screen on or off by hand. | agent 0.5.0 |
+| Screen back to schedule (button) | Ends a hold: the schedule and room light decide again. | agent 0.5.0 |
+| Screen brightness (number) | 1–100 %. | agent 0.5.0 |
+| Fixed brightness (switch, config) | On while reframe sets the brightness; off leaves it to the frame. | agent 0.5.0 |
+| Screen reason (sensor) | What decided the screen: on hours, off hours (the schedule), dark room, a touch, or held by hand; `text` attribute. | |
+| Illuminance (sensor) | The room light in lux, from frames with a light sensor. | |
+| Online (binary sensor, diagnostic) | Off after 3 minutes without a report. | |
+| Last seen (sensor, diagnostic) | The frame's last report. | |
+| *Name* temperature (sensors, diagnostic) | One per sensor the frame reports, like CPU. | |
+| Address (sensor, diagnostic) | The frame's IP address. | |
+
+**The screen switch.** Turning it on or off holds the screen that way until the schedule next
+switches it (with no schedule, until you end it). The switch shows the screen as the frame
+reports it; right after you change it, it shows the new state until the frame applies it, a few
+seconds later. A touch still wakes a screen held off for 5 minutes, and the switch then shows
+it on. The `held` and `held_until` attributes tell whether a hold is in place.
+
+**Brightness.** reframe either sets the brightness or leaves it to the frame (its own setting,
+automatic if it has that). *Fixed brightness* shows which. While it's off, *Screen brightness*
+shows the frame's own brightness as it last reported it; moving the slider sets a brightness and
+turns *Fixed brightness* on. Turning *Fixed brightness* on keeps the brightness the frame has.
+
+### Action: `reframe.hold_screen`
+
+For holds with an end, target a frame's **Screen** switch:
+
+```yaml
+action: reframe.hold_screen
+target:
+  entity_id: switch.kitchen_screen
+data:
+  "on": false
+  duration: "01:30:00"   # or until: "2026-12-24 07:00:00"; neither = until the schedule switches
+```
+
+## How it works
+
+The integration asks the server for `GET /api/v1/state` every 10 seconds, sending the last ETag,
+so an unchanged state costs a bare 304. After any action it looks again at once and a few seconds
+later, since frames apply changes within about 5 seconds. There's no MQTT and nothing runs on the
+frames for Home Assistant.
+
+Frames removed in reframe lose their device in Home Assistant. A frame's device can't be deleted
+from Home Assistant while the frame is still in reframe.
+
+**Diagnostics** (the integration's ⋮ menu) download the server's last state, with the token and
+the frames' slideshow keys taken out.
+
+## Development
+
+```sh
+python3.14 -m venv .venv
+.venv/bin/pip install -r requirements_test.txt
+.venv/bin/python -m pytest
+```
+
+The tests run against a fake reframe server (see `tests/conftest.py` and `tests/fixtures/`),
+modelled on reframe's `docs/api.md`.
+
+## License
+
+See [LICENSE](LICENSE). reframe isn't affiliated with or endorsed by Home Assistant.
