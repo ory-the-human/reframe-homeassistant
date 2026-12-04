@@ -1,0 +1,32 @@
+{
+  "id": "f-0b0b0b",
+  "name": "Hallway",
+  "kind": "cozyla_adb",
+  "kind_label": "Cozyla frame",
+  "kiosk": true,
+  "needs_kiosk": false,
+  "profile": "cozyla",
+  "address": "192.168.1.51:5555",
+  "folder": "",
+  "every_album": true,
+  "albums": [],
+  "settings": {"display_interval": "15", "display_shuffle": "yes", "screen_schedule": "always"},
+  "own_settings": [],
+  "status": {"state": "warn", "text": "Not heard from for 5 minutes"},
+  "photos": 120,
+  "last_sync": null,
+  "agent": {
+    "online": false, "reported_at": 1764699000, "agent_version": "0.4.5", "update_error": null, "config_current": true,
+    "temperatures": {"cpu": 51.0}, "temp": 51.0, "load": [0.5, 0.5, 0.5], "cpus": 4, "mem_pct": 50.0,
+    "mem_total_mb": 1985.0, "storage_free_mb": 9000.0, "storage_total_mb": 11900.0, "uptime": 3600.0,
+    "time": "2026-12-04T10:00:00+01:00", "timezone": "Europe/Amsterdam",
+    "screen": {"on": false, "why": "schedule", "brightness": 200},
+    "foreground": "uk.nktnet.webviewkiosk", "adb": "off", "fixes": []
+  },
+  "screen": {"on": false, "why": "schedule", "text": "Off: schedule", "hold": null, "hand_control": false},
+  "screenshot": {"at": null, "requested": false},
+  "reboot_requested": false,
+  "slideshow_url": "http://192.168.1.10:1992/show/secret-key-2",
+  "check": null,
+  "kiosk_job": null
+}

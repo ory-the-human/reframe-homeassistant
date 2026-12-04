@@ -1,0 +1,5 @@
+[
+  {"id": "local-1a2b3c4d5e6f", "name": "Family", "service": "local", "kind_label": "Local album", "photos": 120, "frames": ["f-3a9c01", "f-c0ffee"]},
+  {"id": "gp-99", "name": "Trips", "service": "google", "kind_label": "Google Photos album", "photos": 180, "frames": ["f-c0ffee"]},
+  {"id": "local-2222", "name": "Garden", "service": "local", "kind_label": "Local album", "photos": 40, "frames": []}
+]
