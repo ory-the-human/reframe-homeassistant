@@ -87,7 +87,9 @@ async def test_kiosk_frame_entities(
     assert screen.attributes["held"] is False
 
     assert hass.states.get("number.kitchen_screen_brightness").state == "60"
-    assert hass.states.get("switch.kitchen_automatic_brightness").state == "off"
+    brightness = hass.states.get("switch.kitchen_automatic_brightness")
+    assert brightness.state == "off"
+    assert brightness.attributes["setting_automatic"] is False
     assert hass.states.get("switch.kitchen_follow_schedule").state == "on"
     assert hass.states.get("binary_sensor.kitchen_online").state == "on"
     assert hass.states.get("sensor.kitchen_illuminance").state == "120.0"

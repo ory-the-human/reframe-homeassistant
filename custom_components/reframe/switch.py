@@ -195,15 +195,21 @@ class ScreenSwitch(ReframeFrameEntity, SwitchEntity):
 
 
 class AutomaticBrightnessSwitch(ReframeFrameEntity, SwitchEntity):
-    """On while the frame sets its brightness from the room's light; off while reframe fixes it."""
+    """On while the frame sets its brightness from the room's light, as it reports; off while it's fixed."""
 
     @property
     @override
     def is_on(self) -> bool | None:
         return (self.frame.get("screen") or {}).get("brightness_auto")
 
+    @property
+    @override
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"setting_automatic": (self.frame.get("screen") or {}).get("brightness_setting_auto")}
+
     @override
     async def async_turn_on(self, **kwargs: Any) -> None:
+        # Sent even when the setting is already automatic: reframe then applies it again.
         await self.coordinator.async_action(
             self.coordinator.client.update_frame(self.frame_id, {"settings": {"screen_brightness": None}})
         )

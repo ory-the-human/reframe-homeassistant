@@ -174,6 +174,28 @@ async def test_brightness(
     assert hass.states.get("switch.kitchen_automatic_brightness").state == "off"
 
 
+async def test_automatic_brightness_again(
+    hass: HomeAssistant, reframe: FakeReframe, setup_integration: MockConfigEntry
+) -> None:
+    """The switch shows the frame's real mode; on asks for automatic even when reframe already does."""
+    screen = reframe.frame(KITCHEN)["screen"]
+    await _call(hass, SWITCH_DOMAIN, SERVICE_TURN_ON, "switch.kitchen_automatic_brightness")
+    # Someone fixes the brightness on the frame itself.
+    screen.update(brightness_auto=False, brightness=35)
+    reframe.changed()
+    await setup_integration.runtime_data.async_refresh()
+    state = hass.states.get("switch.kitchen_automatic_brightness")
+    assert state.state == "off"
+    assert state.attributes["setting_automatic"] is True
+    assert hass.states.get("number.kitchen_screen_brightness").state == "35"
+
+    await _call(hass, SWITCH_DOMAIN, SERVICE_TURN_ON, "switch.kitchen_automatic_brightness")
+    assert (
+        reframe.calls("PATCH", f"/frames/{KITCHEN}")[-2:] == [{"settings": {"screen_brightness": None}}] * 2
+    )
+    assert hass.states.get("switch.kitchen_automatic_brightness").state == "on"
+
+
 async def test_fix_unknown_brightness(
     hass: HomeAssistant, reframe: FakeReframe, setup_integration: MockConfigEntry
 ) -> None:

@@ -209,7 +209,9 @@ class FakeReframe:
                 own.discard(key)
         frame["own_settings"] = sorted(own)
         if "screen_brightness" in values and frame.get("screen"):
-            frame["screen"]["brightness_auto"] = not values["screen_brightness"]
+            # The frame applies it, even when the setting doesn't change.
+            auto = not values["screen_brightness"]
+            frame["screen"].update(brightness_auto=auto, brightness_setting_auto=auto)
         return None
 
     def _albums(self, frame: dict[str, Any], data: dict[str, Any]) -> None:

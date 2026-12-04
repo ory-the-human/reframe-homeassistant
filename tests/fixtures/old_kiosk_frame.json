@@ -26,7 +26,7 @@
     "foreground": "uk.nktnet.webviewkiosk", "adb": "off", "fixes": []
   },
   "screen": {"on": false, "why": "schedule", "text": "Off for the night until 07:00", "hold": null, "hold_pending": false, "follow_schedule": true,
-             "brightness": 78, "brightness_auto": true, "lux": null, "hand_control": false},
+             "brightness": 78, "brightness_auto": true, "brightness_setting_auto": true, "lux": null, "hand_control": false},
   "screenshot": {"at": null, "requested": false},
   "reboot_requested": false,
   "slideshow_url": "http://192.168.1.10:1992/show/secret-key-2",

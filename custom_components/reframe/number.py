@@ -105,6 +105,8 @@ class BrightnessNumber(ReframeFrameEntity, NumberEntity):
     @property
     @override
     def native_value(self) -> int | None:
+        if (self.frame.get("screen") or {}).get("brightness_auto"):
+            return brightness_reported(self.frame)
         value = brightness_set(self.frame)
         return value if value is not None else brightness_reported(self.frame)
 

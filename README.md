@@ -126,7 +126,9 @@ anything set with the Screen switch.
 **Brightness.** With *Automatic brightness* on, the frame sets its brightness from the room's
 light, and *Screen brightness* shows the brightness it last reported. Moving the slider fixes
 the brightness and turns *Automatic brightness* off. Turning *Automatic brightness* off fixes the
-brightness the frame has now (50 % if it hasn't reported one).
+brightness the frame has now (50 % if it hasn't reported one). The switch shows the mode the
+frame reports, so it's off if someone fixed the brightness on the frame itself; turning it on
+then makes the frame automatic again. Its `setting_automatic` attribute is what reframe asks for.
 
 **Server defaults.** A frame either follows the server's default for a setting or has its own.
 Changing a setting here gives the frame its own value; choosing the server's default value makes

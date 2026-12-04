@@ -223,7 +223,12 @@
         }
       },
       "automatic_brightness": {
-        "name": "Automatic brightness"
+        "name": "Automatic brightness",
+        "state_attributes": {
+          "setting_automatic": {
+            "name": "Set to automatic in reframe"
+          }
+        }
       },
       "display_shuffle": {
         "name": "Shuffle",
