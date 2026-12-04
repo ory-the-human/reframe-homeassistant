@@ -1,0 +1,79 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "syncing": {
+        "default": "mdi:sync"
+      }
+    },
+    "button": {
+      "screenshot": {
+        "default": "mdi:monitor-screenshot"
+      },
+      "screen_schedule": {
+        "default": "mdi:calendar-clock"
+      },
+      "sync": {
+        "default": "mdi:sync"
+      }
+    },
+    "image": {
+      "showing": {
+        "default": "mdi:image"
+      },
+      "screenshot": {
+        "default": "mdi:monitor-screenshot"
+      }
+    },
+    "number": {
+      "brightness": {
+        "default": "mdi:brightness-6"
+      }
+    },
+    "select": {
+      "album": {
+        "default": "mdi:image-album"
+      }
+    },
+    "sensor": {
+      "status": {
+        "default": "mdi:information-outline"
+      },
+      "photos": {
+        "default": "mdi:image-multiple"
+      },
+      "screen_reason": {
+        "default": "mdi:monitor-eye"
+      },
+      "address": {
+        "default": "mdi:ip-network"
+      },
+      "last_sync": {
+        "default": "mdi:cloud-sync"
+      }
+    },
+    "switch": {
+      "screen": {
+        "default": "mdi:monitor",
+        "state": {
+          "off": "mdi:monitor-off"
+        }
+      },
+      "fixed_brightness": {
+        "default": "mdi:brightness-auto",
+        "state": {
+          "on": "mdi:brightness-7"
+        }
+      }
+    },
+    "update": {
+      "agent": {
+        "default": "mdi:cellphone-arrow-down"
+      }
+    }
+  },
+  "services": {
+    "hold_screen": {
+      "service": "mdi:monitor-lock"
+    }
+  }
+}

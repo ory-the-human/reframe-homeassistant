@@ -1,0 +1,13 @@
+{
+  "domain": "reframe",
+  "name": "reframe",
+  "codeowners": ["@ory-the-human"],
+  "config_flow": true,
+  "documentation": "https://github.com/ory-the-human/reframe-homeassistant",
+  "integration_type": "hub",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/ory-the-human/reframe-homeassistant/issues",
+  "requirements": [],
+  "version": "0.1.0",
+  "zeroconf": ["_reframe._tcp.local."]
+}

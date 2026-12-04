@@ -1,0 +1,206 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Connect to reframe",
+        "description": "Enter your reframe server's address and an API token. Make the token in reframe under Settings → API tokens.",
+        "data": {
+          "url": "Server URL",
+          "token": "API token"
+        },
+        "data_description": {
+          "url": "The address of reframe's web UI, like http://192.168.1.10:1992.",
+          "token": "A token from reframe's Settings → API tokens; it starts with rf_. Leave it empty if reframe has no password."
+        }
+      },
+      "zeroconf_confirm": {
+        "title": "reframe found",
+        "description": "A reframe server was found at {url}. Enter an API token to add it; make one in reframe under Settings → API tokens.",
+        "data": {
+          "token": "API token"
+        },
+        "data_description": {
+          "token": "A token from reframe's Settings → API tokens; it starts with rf_. Leave it empty if reframe has no password."
+        }
+      },
+      "reauth_confirm": {
+        "title": "New API token",
+        "description": "reframe at {url} no longer accepts the API token. Make a new one in reframe under Settings → API tokens.",
+        "data": {
+          "token": "API token"
+        },
+        "data_description": {
+          "token": "A token from reframe's Settings → API tokens; it starts with rf_. Leave it empty if reframe has no password."
+        }
+      },
+      "reconfigure": {
+        "title": "Change the reframe server",
+        "data": {
+          "url": "Server URL",
+          "token": "API token"
+        },
+        "data_description": {
+          "url": "The address of reframe's web UI, like http://192.168.1.10:1992.",
+          "token": "A token from reframe's Settings → API tokens; it starts with rf_. Leave it empty if reframe has no password."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Can't reach a reframe server at that address.",
+      "invalid_auth": "reframe refused the API token.",
+      "invalid_url": "That isn't a valid URL.",
+      "server_too_old": "This reframe server is too old. Update it to 0.1.9 or later.",
+      "unknown": "Unexpected error."
+    },
+    "abort": {
+      "already_configured": "This reframe server is already set up.",
+      "reauth_successful": "The new token works.",
+      "reconfigure_successful": "The reframe server was changed.",
+      "server_too_old": "This reframe server is too old. Update it to 0.1.9 or later.",
+      "wrong_server": "That address is a different reframe server."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "online": {
+        "name": "Online"
+      },
+      "syncing": {
+        "name": "Syncing"
+      },
+      "sync_problem": {
+        "name": "Sync problem"
+      }
+    },
+    "button": {
+      "screenshot": {
+        "name": "Take screenshot"
+      },
+      "screen_schedule": {
+        "name": "Screen back to schedule"
+      },
+      "sync": {
+        "name": "Sync albums"
+      }
+    },
+    "image": {
+      "showing": {
+        "name": "Now showing"
+      },
+      "screenshot": {
+        "name": "Last screenshot"
+      }
+    },
+    "number": {
+      "brightness": {
+        "name": "Screen brightness"
+      }
+    },
+    "select": {
+      "album": {
+        "name": "Album",
+        "state": {
+          "every_album": "Every album"
+        }
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "ok": "OK",
+          "warn": "Warning",
+          "error": "Error",
+          "off": "Off"
+        }
+      },
+      "photos": {
+        "name": "Photos"
+      },
+      "screen_reason": {
+        "name": "Screen reason",
+        "state": {
+          "schedule": "Off hours",
+          "dark": "Dark room",
+          "touch": "Woken by a touch",
+          "hold": "Held by hand",
+          "on": "On hours"
+        }
+      },
+      "last_seen": {
+        "name": "Last seen"
+      },
+      "address": {
+        "name": "Address"
+      },
+      "temperature": {
+        "name": "{sensor} temperature"
+      },
+      "last_sync": {
+        "name": "Last sync"
+      }
+    },
+    "switch": {
+      "screen": {
+        "name": "Screen",
+        "state_attributes": {
+          "held": {
+            "name": "Held by hand"
+          },
+          "held_until": {
+            "name": "Held until"
+          }
+        }
+      },
+      "fixed_brightness": {
+        "name": "Fixed brightness"
+      }
+    },
+    "update": {
+      "agent": {
+        "name": "Frame agent"
+      },
+      "server": {
+        "name": "Server"
+      }
+    }
+  },
+  "exceptions": {
+    "invalid_auth": {
+      "message": "reframe refused the API token."
+    },
+    "update_failed": {
+      "message": "Couldn't get reframe's state: {error}"
+    },
+    "api_error": {
+      "message": "reframe refused: {message}"
+    },
+    "cannot_connect": {
+      "message": "Can't reach reframe: {error}"
+    },
+    "until_passed": {
+      "message": "The end of the hold has already passed."
+    }
+  },
+  "services": {
+    "hold_screen": {
+      "name": "Hold screen",
+      "description": "Holds a frame's screen on or off by hand, whatever the schedule and room light. A touch still wakes a screen held off for 5 minutes.",
+      "fields": {
+        "on": {
+          "name": "On",
+          "description": "Hold the screen on (true) or off (false)."
+        },
+        "until": {
+          "name": "Until",
+          "description": "When the hold ends. Leave out both this and duration to hold until the schedule next switches the screen."
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "How long the hold lasts, instead of an end time."
+        }
+      }
+    }
+  }
+}
