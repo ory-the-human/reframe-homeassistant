@@ -28,6 +28,7 @@ from .entity import (
     agent_report,
     async_add_frame_entities,
     has_agent,
+    is_ha,
 )
 
 PARALLEL_UPDATES = 0
@@ -78,6 +79,14 @@ FRAME_SENSORS = (
         value_fn=lambda f: _enum((f.get("status") or {}).get("state"), STATUSES),
         attrs_fn=lambda f: {"text": (f.get("status") or {}).get("text")},
         exists_fn=lambda f: True,
+    ),
+    ReframeFrameSensorDescription(
+        key="viewers",
+        translation_key="viewers",
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda f: (f.get("viewers") or {}).get("count", 0),
+        attrs_fn=lambda f: {"last_seen": _time((f.get("viewers") or {}).get("last_seen"))},
+        exists_fn=is_ha,
     ),
     ReframeFrameSensorDescription(
         key="photos",

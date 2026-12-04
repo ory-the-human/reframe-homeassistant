@@ -13,6 +13,8 @@ from .const import DOMAIN
 from .coordinator import ReframeConfigEntry, ReframeCoordinator
 from .entity import frame_device_info, server_device_info
 from .services import async_setup_services
+from .views import async_register_views
+from .websocket import async_register_commands
 
 PLATFORMS = [
     Platform.BINARY_SENSOR,
@@ -34,8 +36,10 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register the integration's actions."""
+    """Register the integration's actions, and the views and commands for the dashboard card."""
     async_setup_services(hass)
+    async_register_views(hass)
+    async_register_commands(hass)
     return True
 
 

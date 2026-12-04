@@ -26,6 +26,18 @@ SERVER_ID = "s-1a2b3c4d5e6f"
 FIXTURES = Path(__file__).parent / "fixtures"
 PNG = b"\x89PNG\r\n\x1a\nfake"
 JPEG = b"\xff\xd8\xff\xe0fake"
+# A video bigger than one streamed chunk.
+VIDEO = bytes(range(256)) * 1000
+ENGINE_JS = b"export function start(root, options) {}\n"
+PLAYLIST = {
+    "display": {"interval": 15, "layout": "pair"},
+    "page_version": "7",
+    "items": [
+        {"name": "beach.jpg", "kind": "photo", "width": 4000, "height": 3000, "taken": 1764000000},
+        {"name": "waves.mp4", "kind": "video", "width": 1920, "height": 1080, "taken": None},
+    ],
+}
+MEDIA = {"beach.jpg": (JPEG, "image/jpeg"), "waves.mp4": (VIDEO, "video/mp4")}
 
 
 def fixture(name: str) -> Any:
@@ -49,18 +61,25 @@ class FakeReframe:
             fixture("kiosk_frame.json"),
             fixture("old_kiosk_frame.json"),
             fixture("web_frame.json"),
+            fixture("ha_frame.json"),
         ]
         self.albums: list[dict[str, Any]] = fixture("albums.json")
         self.frame_settings: list[dict[str, Any]] = fixture("frame_settings.json")["settings"]
         self.token = TOKEN
         self.version = 1
         self.down = False
+        self.next_frame = 1
+        # Viewer check-ins by frame id.
+        self.viewers: dict[str, list[Any]] = {}
         api = f"{URL}/api/v1"
         mock.get(f"{api}/server", side_effect=self._server)
         mock.get(f"{api}/state", side_effect=self._state)
         mock.get(f"{api}/frame-settings", side_effect=self._frame_settings)
         mock.get(re.compile(r"/api/v1/frames/[^/]+/showing$"), side_effect=self._showing)
         mock.get(re.compile(r"/api/v1/frames/[^/]+/screenshot\.png$"), side_effect=self._screenshot)
+        mock.get(re.compile(r"/api/v1/frames/[^/]+/playlist$"), side_effect=self._playlist)
+        mock.get(re.compile(r"/api/v1/frames/[^/]+/media/[^/]+$"), side_effect=self._media)
+        mock.get(f"{URL}/static/slideshow-engine.js", side_effect=self._engine)
         for method in ("post", "put", "patch", "delete"):
             mock.request(method, re.compile(r"/api/v1/"), side_effect=self._change)
 
@@ -78,6 +97,14 @@ class FakeReframe:
             data
             for m, url, data, _ in self.mock.mock_calls
             if m.lower() == method.lower() and url.path == f"/api/v1{path}"
+        ]
+
+    def headers(self, path: str) -> list[dict[str, str]]:
+        """The headers of the GET requests sent to path."""
+        return [
+            dict(headers or {})
+            for m, url, _, headers in self.mock.mock_calls
+            if m.lower() == "get" and url.path == path
         ]
 
     def _headers(self) -> dict[str, str]:
@@ -125,11 +152,86 @@ class FakeReframe:
     async def _screenshot(self, method: str, url: Any, data: Any) -> AiohttpClientMockResponse:
         return self._check(method, url) or self._reply(method, url, body=PNG, **{"Content-Type": "image/png"})
 
+    async def _playlist(self, method: str, url: Any, data: Any) -> AiohttpClientMockResponse:
+        if refused := self._check(method, url):
+            return refused
+        if self.frame(url.path.split("/")[4])["kind"] not in ("web", "ha"):
+            return self._reply(
+                method, url, 404, {"error": {"code": "not_found", "message": "No such frame."}}
+            )
+        if self._headers().get("If-None-Match") == '"p1"':
+            return self._reply(method, url, 304, ETag='"p1"')
+        return self._reply(method, url, body=copy.deepcopy(PLAYLIST), ETag='"p1"')
+
+    async def _media(self, method: str, url: Any, data: Any) -> AiohttpClientMockResponse:
+        if refused := self._check(method, url):
+            return refused
+        name = url.path.rsplit("/", 1)[1]
+        if name not in MEDIA:
+            return self._reply(method, url, 404, {"error": {"code": "not_found", "message": "No such file."}})
+        body, content_type = MEDIA[name]
+        headers = {"Content-Type": content_type, "ETag": f'"{name}"', "Accept-Ranges": "bytes"}
+        sent = self._headers()
+        if sent.get("If-None-Match") == headers["ETag"]:
+            return self._reply(method, url, 304, **headers)
+        if match := re.fullmatch(r"bytes=(\d+)-(\d*)", sent.get("Range", "")):
+            start = int(match[1])
+            end = min(int(match[2] or len(body) - 1), len(body) - 1)
+            if start >= len(body):
+                return self._reply(method, url, 416, b"", **{"Content-Range": f"bytes */{len(body)}"})
+            part = body[start : end + 1]
+            headers.update(
+                {"Content-Range": f"bytes {start}-{end}/{len(body)}", "Content-Length": str(len(part))}
+            )
+            return self._reply(method, url, 206, part, **headers)
+        return self._reply(method, url, 200, body, **{**headers, "Content-Length": str(len(body))})
+
+    async def _engine(self, method: str, url: Any, data: Any) -> AiohttpClientMockResponse:
+        if self.down:
+            return AiohttpClientMockResponse(method, url, exc=ClientConnectionError("down"))
+        return self._reply(method, url, body=ENGINE_JS, **{"Content-Type": "text/javascript; charset=utf-8"})
+
+    def _create(self, method: str, url: Any, data: Any) -> AiohttpClientMockResponse:
+        names = {a["id"]: a["name"] for a in self.albums}
+        albums = data.get("albums")
+        if albums is not None and (not albums or any(i not in names for i in albums)):
+            return self._reply(
+                method, url, 404, {"error": {"code": "not_found", "message": "No such album."}}
+            )
+        frame = {
+            **fixture("ha_frame.json"),
+            "id": f"f-new{self.next_frame}",
+            "name": data["name"],
+            "every_album": albums is None,
+            "albums": [{"id": i, "name": names[i]} for i in albums or []],
+            "own_settings": [],
+            "status": {"state": "off", "text": "Not on screen"},
+            "viewers": {"count": 0, "last_seen": None},
+            "slideshow": {"control": False, "paused": False, "showing": None},
+        }
+        self.next_frame += 1
+        self.frames.append(frame)
+        return self._reply(method, url, 201, frame, Location=f"/api/v1/frames/{frame['id']}")
+
+    def _viewer(self, method: str, url: Any, frame: dict[str, Any], data: Any) -> AiohttpClientMockResponse:
+        if frame["kind"] != "ha":
+            return self._reply(method, url, 409, {"error": {"code": "not_ha", "message": "Not an ha frame."}})
+        if not isinstance(data, dict) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", str(data.get("viewer"))):
+            return self._reply(
+                method, url, 400, {"error": {"code": "bad_request", "message": "Give viewer."}}
+            )
+        self.viewers.setdefault(frame["id"], []).append(data)
+        return self._reply(method, url, 204)
+
     async def _change(self, method: str, url: Any, data: Any) -> AiohttpClientMockResponse:
         if refused := self._check(method, url):
             return refused
         parts = url.path.removeprefix("/api/v1/").split("/")
+        if len(parts) == 3 and parts[0] == "frames" and parts[2] == "viewers":
+            return self._viewer(method, url, self.frame(parts[1]), data)
         self.changed()
+        if parts == ["frames"] and method.upper() == "POST":
+            return self._create(method, url, data)
         if parts[0] == "frames" and len(parts) >= 2:
             frame = self.frame(parts[1])
             action = parts[2] if len(parts) > 2 else None
