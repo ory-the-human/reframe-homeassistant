@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
 from http import HTTPStatus
-import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -17,12 +17,14 @@ from homeassistant.core import HomeAssistant
 
 ROOT = Path(__file__).parent.parent
 CARD = ROOT / "custom_components/reframe/frontend/reframe-frame-card.js"
-VERSION = json.loads((ROOT / "custom_components/reframe/manifest.json").read_text())["version"]
+VERSION = hashlib.sha256(
+    (ROOT / "custom_components/reframe/frontend/reframe-frame-card.js").read_bytes()
+).hexdigest()[:12]
 NODE = shutil.which("node")
 
 
 async def test_card_registered(hass: HomeAssistant, setup_integration: MockConfigEntry) -> None:
-    """Every dashboard loads the card, cache-busted by the integration's version."""
+    """Every dashboard loads the card, cache-busted by the file's hash."""
     assert f"/reframe_static/reframe-frame-card.js?v={VERSION}" in hass.data[DATA_EXTRA_MODULE_URL].urls
 
 
