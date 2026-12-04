@@ -2,7 +2,7 @@
 
 A Home Assistant integration for [reframe](https://github.com/ory-the-human/reframe), the
 self-hosted photo frame server. It shows each frame as a device, with what it shows now, its
-screen, brightness and album, and the server's syncs and updates.
+screen, brightness, album and slideshow settings, and the server's syncs and updates.
 
 Frames never depend on Home Assistant: reframe runs them on its own, and this integration is one
 more way in. Frames are added and removed in reframe; Home Assistant follows within seconds.
@@ -69,6 +69,21 @@ and the frame report, so a browser slideshow gets fewer than a kiosk frame.
 | Status (sensor) | `ok`, `warn`, `error` or `off`, as the frame's card in reframe; `text` attribute. |
 | Photos (sensor) | Files on the frame after the last sync. |
 
+### Browser and kiosk frames: slideshow settings
+
+All are config entities. Each has a `follows_server_default` attribute: true while the frame
+follows the server's default (Settings → Frame defaults in reframe), false when it has its own.
+
+| Entity | What it is |
+|---|---|
+| Slideshow interval (number) | How long each photo shows, in seconds. |
+| Layout (select) | Two photos together when they fit, or one at a time. |
+| Orientation (select) | Follow the screen, or landscape or portrait, either way up. |
+| Space around photos (select) | A blurred copy of the photo, or black. |
+| Shuffle (switch) | Photos in random order. |
+| Show date taken (switch) | The date under each photo. |
+| Use server defaults for display settings (button) | Drops the frame's own slideshow and screen settings, so it follows the server's defaults again. Albums and brightness stay. |
+
 ### Kiosk frames
 
 | Entity | What it is | Needs |
@@ -82,6 +97,13 @@ and the frame report, so a browser slideshow gets fewer than a kiosk frame.
 | Screen back to schedule (button) | Ends a hold: the schedule and room light decide again. | agent 0.5.0 |
 | Screen brightness (number) | 1–100 %. | agent 0.5.0 |
 | Fixed brightness (switch, config) | On while reframe sets the brightness; off leaves it to the frame. | agent 0.5.0 |
+| Video sound (switch, config) | Videos play with sound. | |
+| Volume (number, config) | The slideshow's volume, 0–100 %. | |
+| Turn off at night (switch, config) | The screen is off between *Screen off at* and *Screen on at*. | |
+| Screen off at, Screen on at (times, config) | The night, in the frame's time zone. | |
+| Turn off when dark (switch, config) | The screen is off while the room is dark; a touch wakes it for 5 minutes. | |
+| Dark below (number, config) | The room counts as dark below this many lux. | |
+| Dark for at least (number, config) | Seconds of dark before the screen turns off. | |
 | Screen reason (sensor) | What decided the screen: on hours, off hours (the schedule), dark room, a touch, or held by hand; `text` attribute. | |
 | Illuminance (sensor) | The room light in lux, from frames with a light sensor. | |
 | Online (binary sensor, diagnostic) | Off after 3 minutes without a report. | |
@@ -99,6 +121,17 @@ it on. The `held` and `held_until` attributes tell whether a hold is in place.
 automatic if it has that). *Fixed brightness* shows which. While it's off, *Screen brightness*
 shows the frame's own brightness as it last reported it; moving the slider sets a brightness and
 turns *Fixed brightness* on. Turning *Fixed brightness* on keeps the brightness the frame has.
+
+**Server defaults.** A frame either follows the server's default for a setting or has its own.
+Changing a setting here gives the frame its own value; choosing the server's default value makes
+it follow the default again (that's how reframe stores it). *Use server defaults for display
+settings* sets all of them back at once.
+
+**The night.** reframe stores the screen schedule as "always on" or the hours it's off, so it
+keeps no times while *Turn off at night* is off. The integration remembers the last times (also
+across restarts) and still shows them; turning the night on again uses them. A frame that never
+had a night starts from the server's default night, or 23:00 to 07:00. Setting either time turns
+the night on.
 
 ### Action: `reframe.hold_screen`
 

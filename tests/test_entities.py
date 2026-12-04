@@ -14,6 +14,32 @@ from homeassistant.helpers import entity_registry as er
 
 from .conftest import JPEG, PNG
 
+# The slideshow settings, for browser and kiosk frames.
+SLIDESHOW = (
+    "number.{}_slideshow_interval",
+    "select.{}_layout",
+    "select.{}_orientation",
+    "select.{}_space_around_photos",
+    "switch.{}_shuffle",
+    "switch.{}_show_date_taken",
+    "button.{}_use_server_defaults_for_display_settings",
+)
+# The kiosk frames' sound and screen settings.
+KIOSK = (
+    "switch.{}_video_sound",
+    "number.{}_volume",
+    "switch.{}_turn_off_at_night",
+    "time.{}_screen_off_at",
+    "time.{}_screen_on_at",
+    "switch.{}_turn_off_when_dark",
+    "number.{}_dark_below",
+    "number.{}_dark_for_at_least",
+)
+
+
+def _settings(name: str, *groups: tuple[str, ...]) -> set[str]:
+    return {entity_id.format(name) for group in groups for entity_id in group}
+
 
 def _ids(entity_registry: er.EntityRegistry, entry: MockConfigEntry, prefix: str) -> set[str]:
     return {
@@ -47,7 +73,7 @@ async def test_kiosk_frame_entities(
         "sensor.kitchen_address",
         "sensor.kitchen_cpu_temperature",
         "sensor.kitchen_battery_temperature",
-    }
+    } | _settings("kitchen", SLIDESHOW, KIOSK)
 
     player = hass.states.get("media_player.kitchen")
     assert player.state == "playing"
@@ -89,7 +115,7 @@ async def test_older_kiosk_frame_entities(
         "sensor.hallway_last_seen",
         "sensor.hallway_address",
         "sensor.hallway_cpu_temperature",
-    }
+    } | _settings("hallway", SLIDESHOW, KIOSK)
     assert hass.states.get("binary_sensor.hallway_online").state == "off"
     assert hass.states.get("select.hallway_album").state == "every_album"
     assert hass.states.get("sensor.hallway_status").state == "warn"
@@ -98,12 +124,12 @@ async def test_older_kiosk_frame_entities(
 async def test_browser_frame_entities(
     hass: HomeAssistant, entity_registry: er.EntityRegistry, setup_integration: MockConfigEntry
 ) -> None:
-    """A browser slideshow has no agent: only its album, status and photos."""
+    """A browser slideshow has no agent: its album, status, photos and slideshow settings."""
     assert _ids(entity_registry, setup_integration, "f-c0ffee") == {
         "select.office_tablet_album",
         "sensor.office_tablet_status",
         "sensor.office_tablet_photos",
-    }
+    } | _settings("office_tablet", SLIDESHOW)
     # Two albums shown: no single option fits.
     album = hass.states.get("select.office_tablet_album")
     assert album.state == "unknown"

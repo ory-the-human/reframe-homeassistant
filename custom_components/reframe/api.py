@@ -124,6 +124,14 @@ class ReframeClient:
             raise ReframeConnectionError("not a reframe server")
         return data, reply_headers.get("etag")
 
+    async def frame_settings(self) -> list[dict[str, Any]]:
+        """GET /frame-settings: what each frame setting is."""
+        data = await self._json("GET", "/frame-settings")
+        settings = (data or {}).get("settings")
+        if not isinstance(settings, list):
+            raise ReframeConnectionError("not a reframe server")
+        return [s for s in settings if isinstance(s, dict) and s.get("key")]
+
     async def image(self, path: str) -> tuple[bytes | None, str | None]:
         """GET an image under /api/v1; (None, None) when there's none (404)."""
         try:

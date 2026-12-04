@@ -14,6 +14,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .api import ReframeApiError, ReframeAuthError, ReframeClient, ReframeError
 from .const import DOMAIN, FOLLOW_UP_DELAY, LOGGER, UPDATE_INTERVAL
+from .settings import DEFAULT_NIGHT, SCHEDULE, parse_schedule
 
 type ReframeConfigEntry = ConfigEntry[ReframeCoordinator]
 
@@ -62,12 +63,15 @@ class ReframeCoordinator(DataUpdateCoordinator[ReframeData]):
         self.client = client
         self.server_id = server_id
         self.etag: str | None = None
+        # What each frame setting is, by key; read once per setup.
+        self.frame_settings: dict[str, dict[str, Any]] = {}
+        # Each frame's last night, to turn it back on with after the schedule is "always".
+        self.nights: dict[str, tuple[str, str]] = {}
         self._follow_up: CALLBACK_TYPE | None = None
 
-    @override
-    async def _async_update_data(self) -> ReframeData:
+    async def _fetch[T](self, call: Awaitable[T]) -> T:
         try:
-            state, etag = await self.client.state(self.etag if self.data else None)
+            return await call
         except ReframeAuthError as err:
             raise ConfigEntryAuthFailed(translation_domain=DOMAIN, translation_key="invalid_auth") from err
         except ReframeError as err:
@@ -76,10 +80,33 @@ class ReframeCoordinator(DataUpdateCoordinator[ReframeData]):
                 translation_key="update_failed",
                 translation_placeholders={"error": str(err)},
             ) from err
+
+    @override
+    async def _async_setup(self) -> None:
+        settings = await self._fetch(self.client.frame_settings())
+        self.frame_settings = {s["key"]: s for s in settings}
+
+    @override
+    async def _async_update_data(self) -> ReframeData:
+        state, etag = await self._fetch(self.client.state(self.etag if self.data else None))
         if state is None:
             return self.data
         self.etag = etag
-        return ReframeData.from_state(state)
+        data = ReframeData.from_state(state)
+        for frame_id, frame in data.frames.items():
+            if night := parse_schedule((frame.get("settings") or {}).get(SCHEDULE)):
+                self.nights[frame_id] = night
+        return data
+
+    def night(self, frame_id: str) -> tuple[str, str]:
+        """When the frame's screen turns off and on: its schedule, else its last, the server's or 23-7."""
+        frame = self.data.frames.get(frame_id) or {}
+        return (
+            parse_schedule((frame.get("settings") or {}).get(SCHEDULE))
+            or self.nights.get(frame_id)
+            or parse_schedule((self.frame_settings.get(SCHEDULE) or {}).get("default"))
+            or DEFAULT_NIGHT
+        )
 
     async def async_action(self, call: Awaitable[Any]) -> Any:
         """Run a change on the server, then look at the state now and again shortly."""

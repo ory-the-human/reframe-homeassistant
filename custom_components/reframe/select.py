@@ -1,4 +1,4 @@
-"""The album a frame shows."""
+"""Selects: the album a frame shows, and the frame's choice settings."""
 
 from __future__ import annotations
 
@@ -7,11 +7,13 @@ from dataclasses import dataclass
 from typing import Any, override
 
 from homeassistant.components.select import SelectEntity, SelectEntityDescription
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import ReframeConfigEntry, ReframeCoordinator
-from .entity import Frame, ReframeFrameEntity, async_add_frame_entities
+from .entity import Frame, ReframeFrameEntity, ReframeSettingEntity, async_add_frame_entities
+from .settings import has_setting, known_settings
 
 PARALLEL_UPDATES = 1
 
@@ -28,18 +30,40 @@ class ReframeSelectDescription(SelectEntityDescription):
 
 ALBUM = ReframeSelectDescription(key="album", translation_key="album", exists_fn=lambda frame: True)
 
+# The choice settings this integration knows.
+SETTINGS = ("display_layout", "display_orientation", "display_fill")
+
+
+def setting_descriptions(frame_settings: dict[str, dict[str, Any]]) -> list[ReframeSelectDescription]:
+    """A select for each known choice setting the server has, with the server's options."""
+    return [
+        ReframeSelectDescription(
+            key=setting["key"],
+            translation_key=setting["key"],
+            entity_category=EntityCategory.CONFIG,
+            options=list(setting.get("options") or {}),
+            exists_fn=has_setting(setting["key"]),
+        )
+        for setting in known_settings(frame_settings, "choice", SETTINGS)
+        if setting.get("options")
+    ]
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ReframeConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Add an album select to every frame."""
+    """Add an album select to every frame, and the choice settings to each that has them."""
+    coordinator = entry.runtime_data
+    descriptions = (ALBUM, *setting_descriptions(coordinator.frame_settings))
 
     def make(coordinator: ReframeCoordinator, frame_id: str, description: Any) -> SelectEntity:
-        return AlbumSelect(coordinator, frame_id, description)
+        if description is ALBUM:
+            return AlbumSelect(coordinator, frame_id, description)
+        return SettingSelect(coordinator, frame_id, description)
 
-    async_add_frame_entities(entry.runtime_data, entry, async_add_entities, lambda _: (ALBUM,), make)
+    async_add_frame_entities(coordinator, entry, async_add_entities, lambda _: descriptions, make)
 
 
 class AlbumSelect(ReframeFrameEntity, SelectEntity):
@@ -93,3 +117,17 @@ class AlbumSelect(ReframeFrameEntity, SelectEntity):
         await self.coordinator.async_action(
             self.coordinator.client.set_frame_albums(self.frame_id, album_ids)
         )
+
+
+class SettingSelect(ReframeSettingEntity, SelectEntity):
+    """A choice setting."""
+
+    @property
+    @override
+    def current_option(self) -> str | None:
+        value = self.setting
+        return value if value in self.options else None
+
+    @override
+    async def async_select_option(self, option: str) -> None:
+        await self.async_set_setting(option)

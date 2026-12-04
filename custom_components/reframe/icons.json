@@ -14,6 +14,9 @@
       },
       "sync": {
         "default": "mdi:sync"
+      },
+      "display_defaults": {
+        "default": "mdi:restore"
       }
     },
     "image": {
@@ -27,11 +30,32 @@
     "number": {
       "brightness": {
         "default": "mdi:brightness-6"
+      },
+      "display_interval": {
+        "default": "mdi:timer-outline"
+      },
+      "display_volume": {
+        "default": "mdi:volume-high"
+      },
+      "screen_dark_lux": {
+        "default": "mdi:brightness-4"
+      },
+      "screen_dark_seconds": {
+        "default": "mdi:timer-sand"
       }
     },
     "select": {
       "album": {
         "default": "mdi:image-album"
+      },
+      "display_layout": {
+        "default": "mdi:view-split-vertical"
+      },
+      "display_orientation": {
+        "default": "mdi:phone-rotate-landscape"
+      },
+      "display_fill": {
+        "default": "mdi:blur"
       }
     },
     "sensor": {
@@ -63,6 +87,41 @@
         "state": {
           "on": "mdi:brightness-7"
         }
+      },
+      "display_shuffle": {
+        "default": "mdi:shuffle-variant",
+        "state": {
+          "off": "mdi:shuffle-disabled"
+        }
+      },
+      "display_date": {
+        "default": "mdi:calendar",
+        "state": {
+          "off": "mdi:calendar-remove"
+        }
+      },
+      "display_sound": {
+        "default": "mdi:volume-high",
+        "state": {
+          "off": "mdi:volume-off"
+        }
+      },
+      "screen_dark": {
+        "default": "mdi:theme-light-dark"
+      },
+      "screen_schedule": {
+        "default": "mdi:weather-night",
+        "state": {
+          "off": "mdi:weather-sunny"
+        }
+      }
+    },
+    "time": {
+      "screen_off_at": {
+        "default": "mdi:monitor-off"
+      },
+      "screen_on_at": {
+        "default": "mdi:monitor"
       }
     },
     "update": {

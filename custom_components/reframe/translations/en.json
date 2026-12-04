@@ -82,6 +82,9 @@
       },
       "sync": {
         "name": "Sync albums"
+      },
+      "display_defaults": {
+        "name": "Use server defaults for display settings"
       }
     },
     "image": {
@@ -95,6 +98,38 @@
     "number": {
       "brightness": {
         "name": "Screen brightness"
+      },
+      "display_interval": {
+        "name": "Slideshow interval",
+        "state_attributes": {
+          "follows_server_default": {
+            "name": "Follows server default"
+          }
+        }
+      },
+      "display_volume": {
+        "name": "Volume",
+        "state_attributes": {
+          "follows_server_default": {
+            "name": "Follows server default"
+          }
+        }
+      },
+      "screen_dark_lux": {
+        "name": "Dark below",
+        "state_attributes": {
+          "follows_server_default": {
+            "name": "Follows server default"
+          }
+        }
+      },
+      "screen_dark_seconds": {
+        "name": "Dark for at least",
+        "state_attributes": {
+          "follows_server_default": {
+            "name": "Follows server default"
+          }
+        }
       }
     },
     "select": {
@@ -102,6 +137,45 @@
         "name": "Album",
         "state": {
           "every_album": "Every album"
+        }
+      },
+      "display_layout": {
+        "name": "Layout",
+        "state": {
+          "pair": "Two photos together when they fit",
+          "single": "One photo at a time"
+        },
+        "state_attributes": {
+          "follows_server_default": {
+            "name": "Follows server default"
+          }
+        }
+      },
+      "display_orientation": {
+        "name": "Orientation",
+        "state": {
+          "auto": "Follow the screen",
+          "landscape": "Landscape",
+          "portrait": "Portrait",
+          "landscape-flipped": "Landscape, upside down",
+          "portrait-flipped": "Portrait, upside down"
+        },
+        "state_attributes": {
+          "follows_server_default": {
+            "name": "Follows server default"
+          }
+        }
+      },
+      "display_fill": {
+        "name": "Space around photos",
+        "state": {
+          "blur": "Blurred copy of the photo",
+          "black": "Black"
+        },
+        "state_attributes": {
+          "follows_server_default": {
+            "name": "Follows server default"
+          }
         }
       }
     },
@@ -155,6 +229,64 @@
       },
       "fixed_brightness": {
         "name": "Fixed brightness"
+      },
+      "display_shuffle": {
+        "name": "Shuffle",
+        "state_attributes": {
+          "follows_server_default": {
+            "name": "Follows server default"
+          }
+        }
+      },
+      "display_date": {
+        "name": "Show date taken",
+        "state_attributes": {
+          "follows_server_default": {
+            "name": "Follows server default"
+          }
+        }
+      },
+      "display_sound": {
+        "name": "Video sound",
+        "state_attributes": {
+          "follows_server_default": {
+            "name": "Follows server default"
+          }
+        }
+      },
+      "screen_dark": {
+        "name": "Turn off when dark",
+        "state_attributes": {
+          "follows_server_default": {
+            "name": "Follows server default"
+          }
+        }
+      },
+      "screen_schedule": {
+        "name": "Turn off at night",
+        "state_attributes": {
+          "follows_server_default": {
+            "name": "Follows server default"
+          }
+        }
+      }
+    },
+    "time": {
+      "screen_off_at": {
+        "name": "Screen off at",
+        "state_attributes": {
+          "follows_server_default": {
+            "name": "Follows server default"
+          }
+        }
+      },
+      "screen_on_at": {
+        "name": "Screen on at",
+        "state_attributes": {
+          "follows_server_default": {
+            "name": "Follows server default"
+          }
+        }
       }
     },
     "update": {
@@ -181,6 +313,9 @@
     },
     "until_passed": {
       "message": "The end of the hold has already passed."
+    },
+    "same_times": {
+      "message": "The screen can't turn off and on at the same time."
     }
   },
   "services": {

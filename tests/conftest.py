@@ -51,12 +51,14 @@ class FakeReframe:
             fixture("web_frame.json"),
         ]
         self.albums: list[dict[str, Any]] = fixture("albums.json")
+        self.frame_settings: list[dict[str, Any]] = fixture("frame_settings.json")["settings"]
         self.token = TOKEN
         self.version = 1
         self.down = False
         api = f"{URL}/api/v1"
         mock.get(f"{api}/server", side_effect=self._server)
         mock.get(f"{api}/state", side_effect=self._state)
+        mock.get(f"{api}/frame-settings", side_effect=self._frame_settings)
         mock.get(re.compile(r"/api/v1/frames/[^/]+/showing$"), side_effect=self._showing)
         mock.get(re.compile(r"/api/v1/frames/[^/]+/screenshot\.png$"), side_effect=self._screenshot)
         for method in ("post", "put", "patch", "delete"):
@@ -110,6 +112,11 @@ class FakeReframe:
         body = {"server": self.server, "frames": self.frames, "albums": self.albums, "albums_error": None}
         return self._reply(method, url, body=copy.deepcopy(body), ETag=etag)
 
+    async def _frame_settings(self, method: str, url: Any, data: Any) -> AiohttpClientMockResponse:
+        return self._check(method, url) or self._reply(
+            method, url, body={"settings": copy.deepcopy(self.frame_settings)}
+        )
+
     async def _showing(self, method: str, url: Any, data: Any) -> AiohttpClientMockResponse:
         return self._check(method, url) or self._reply(
             method, url, body=JPEG, **{"Content-Type": "image/jpeg"}
@@ -147,10 +154,41 @@ class FakeReframe:
                 self._albums(frame, data)
                 return self._reply(method, url, body=frame)
             if action is None and method.upper() == "PATCH":
-                for key, value in (data.get("settings") or {}).items():
-                    frame["settings"][key] = "" if value is None else str(value)
+                if error := self._settings(frame, data.get("settings") or {}):
+                    return self._reply(method, url, 400, {"error": {"code": "invalid", "message": error}})
                 return self._reply(method, url, body=frame)
         return self._reply(method, url, 202, {"started": True})
+
+    def _settings(self, frame: dict[str, Any], changes: dict[str, Any]) -> str | None:
+        """Apply setting changes as reframe does, or say why they're refused."""
+        described = {s["key"]: s for s in self.frame_settings}
+        defaults = {key: s["default"] for key, s in described.items()}
+        values: dict[str, str] = {}
+        for key, value in changes.items():
+            if key not in defaults:
+                return f"no frame setting {key!r}"
+            value = "" if value is None else str(value)
+            if key == "screen_schedule" and value not in ("", "always"):
+                off, _, on = value.partition("-")
+                if not (re.fullmatch(r"\d\d:\d\d", off) and re.fullmatch(r"\d\d:\d\d", on)) or off == on:
+                    return "schedule: give 'always' or the hours the screen is off, like 23:00-07:00."
+            if value and described[key]["kind"] == "number":
+                low, high = described[key]["min"], described[key]["max"]
+                if not value.isdigit() or not low <= int(value) <= high:
+                    return f"{described[key]['name']}: give a whole number from {low} to {high}."
+            values[key] = value
+        own = set(frame["own_settings"])
+        for key, value in values.items():
+            # The view lists only the settings that apply to the frame.
+            if key in frame["settings"]:
+                frame["settings"][key] = value or defaults[key]
+            # An empty value, or the default, follows the server's default.
+            if value and value != defaults[key]:
+                own.add(key)
+            else:
+                own.discard(key)
+        frame["own_settings"] = sorted(own)
+        return None
 
     def _albums(self, frame: dict[str, Any], data: dict[str, Any]) -> None:
         names = {a["id"]: a["name"] for a in self.albums}

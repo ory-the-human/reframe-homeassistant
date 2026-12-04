@@ -1,4 +1,4 @@
-"""Switches: a kiosk frame's screen, and whether reframe sets its brightness."""
+"""Switches: a kiosk frame's screen, whether reframe sets its brightness, and on/off settings."""
 
 from __future__ import annotations
 
@@ -16,7 +16,8 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .coordinator import ReframeConfigEntry, ReframeCoordinator
-from .entity import Frame, ReframeFrameEntity, async_add_frame_entities, hand_control
+from .entity import Frame, ReframeFrameEntity, ReframeSettingEntity, async_add_frame_entities, hand_control
+from .settings import ALWAYS_ON, SCHEDULE, has_setting, known_settings, parse_schedule
 
 PARALLEL_UPDATES = 1
 
@@ -58,6 +59,25 @@ FIXED_BRIGHTNESS = ReframeSwitchDescription(
     exists_fn=has_brightness,
 )
 
+# The on/off settings this integration knows.
+SETTINGS = ("display_shuffle", "display_date", "display_sound", "screen_dark")
+
+
+def setting_descriptions(frame_settings: dict[str, dict[str, Any]]) -> list[ReframeSwitchDescription]:
+    """A switch for each known on/off setting the server has, and the night schedule's."""
+    return [
+        ReframeSwitchDescription(
+            key=setting["key"],
+            translation_key=setting["key"],
+            entity_category=EntityCategory.CONFIG,
+            exists_fn=has_setting(setting["key"]),
+        )
+        for setting in [
+            *known_settings(frame_settings, "switch", SETTINGS),
+            *known_settings(frame_settings, "schedule", (SCHEDULE,)),
+        ]
+    ]
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -65,14 +85,18 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Add the switches of each frame that has them."""
+    coordinator = entry.runtime_data
+    descriptions = (SCREEN, FIXED_BRIGHTNESS, *setting_descriptions(coordinator.frame_settings))
+    classes: dict[str, type[SwitchEntity]] = {
+        SCREEN.key: ScreenSwitch,
+        FIXED_BRIGHTNESS.key: FixedBrightnessSwitch,
+        SCHEDULE: NightSwitch,
+    }
 
     def make(coordinator: ReframeCoordinator, frame_id: str, description: Any) -> SwitchEntity:
-        cls = ScreenSwitch if description is SCREEN else FixedBrightnessSwitch
-        return cls(coordinator, frame_id, description)
+        return classes.get(description.key, SettingSwitch)(coordinator, frame_id, description)
 
-    async_add_frame_entities(
-        entry.runtime_data, entry, async_add_entities, lambda _: (SCREEN, FIXED_BRIGHTNESS), make
-    )
+    async_add_frame_entities(coordinator, entry, async_add_entities, lambda _: descriptions, make)
 
 
 class ScreenSwitch(ReframeFrameEntity, SwitchEntity):
@@ -154,3 +178,37 @@ class FixedBrightnessSwitch(ReframeFrameEntity, SwitchEntity):
         await self.coordinator.async_action(
             self.coordinator.client.update_frame(self.frame_id, {"settings": {"screen_brightness": None}})
         )
+
+
+class SettingSwitch(ReframeSettingEntity, SwitchEntity):
+    """An on/off setting, stored as yes or no."""
+
+    @property
+    @override
+    def is_on(self) -> bool | None:
+        return {"yes": True, "no": False}.get(self.setting or "")
+
+    @override
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self.async_set_setting("yes")
+
+    @override
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self.async_set_setting("no")
+
+
+class NightSwitch(ReframeSettingEntity, SwitchEntity):
+    """The screen schedule: off for the night between the two times, or always on."""
+
+    @property
+    @override
+    def is_on(self) -> bool:
+        return parse_schedule(self.setting) is not None
+
+    @override
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self.async_set_setting("-".join(self.coordinator.night(self.frame_id)))
+
+    @override
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self.async_set_setting(ALWAYS_ON)

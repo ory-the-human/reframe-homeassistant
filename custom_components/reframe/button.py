@@ -1,4 +1,5 @@
-"""Buttons: sync now on the server; screenshot, reboot and back to the schedule on kiosk frames."""
+"""Buttons: sync now on the server; screenshot, reboot and back to the schedule on kiosk frames;
+and back to the server's defaults on every frame."""
 
 from __future__ import annotations
 
@@ -21,6 +22,7 @@ from .entity import (
     hand_control,
     has_agent,
 )
+from .settings import display_settings
 
 PARALLEL_UPDATES = 1
 
@@ -59,6 +61,26 @@ FRAME_BUTTONS = (
 SYNC = ButtonEntityDescription(key="sync", translation_key="sync")
 
 
+@dataclass(frozen=True, kw_only=True)
+class ReframeDefaultsButtonDescription(ButtonEntityDescription):
+    """Back to the server's defaults for these settings."""
+
+    exists_fn: Callable[[Frame], bool]
+    settings: frozenset[str]
+
+
+def defaults_description(frame_settings: dict[str, dict[str, Any]]) -> ReframeDefaultsButtonDescription:
+    """The button for the slideshow and screen settings."""
+    settings = frozenset(display_settings(frame_settings))
+    return ReframeDefaultsButtonDescription(
+        key="display_defaults",
+        translation_key="display_defaults",
+        entity_category=EntityCategory.CONFIG,
+        exists_fn=lambda frame: not settings.isdisjoint(frame.get("settings") or {}),
+        settings=settings,
+    )
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ReframeConfigEntry,
@@ -68,10 +90,14 @@ async def async_setup_entry(
     coordinator = entry.runtime_data
     async_add_entities([SyncButton(coordinator, SYNC)])
 
+    descriptions = (*FRAME_BUTTONS, defaults_description(coordinator.frame_settings))
+
     def make(coordinator: ReframeCoordinator, frame_id: str, description: Any) -> ButtonEntity:
+        if isinstance(description, ReframeDefaultsButtonDescription):
+            return DefaultsButton(coordinator, frame_id, description)
         return FrameButton(coordinator, frame_id, description)
 
-    async_add_frame_entities(coordinator, entry, async_add_entities, lambda _: FRAME_BUTTONS, make)
+    async_add_frame_entities(coordinator, entry, async_add_entities, lambda _: descriptions, make)
 
 
 class SyncButton(ReframeServerEntity, ButtonEntity):
@@ -92,3 +118,17 @@ class FrameButton(ReframeFrameEntity, ButtonEntity):
         await self.coordinator.async_action(
             self.entity_description.press_fn(self.coordinator.client, self.frame_id)
         )
+
+
+class DefaultsButton(ReframeFrameEntity, ButtonEntity):
+    """Drop the frame's own slideshow and screen settings; brightness and albums stay."""
+
+    entity_description: ReframeDefaultsButtonDescription
+
+    @override
+    async def async_press(self) -> None:
+        own = [k for k in self.frame.get("own_settings") or [] if k in self.entity_description.settings]
+        if own:
+            await self.coordinator.async_action(
+                self.coordinator.client.update_frame(self.frame_id, {"settings": dict.fromkeys(own)})
+            )

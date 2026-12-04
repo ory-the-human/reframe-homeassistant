@@ -115,6 +115,37 @@ class ReframeFrameEntity(ReframeEntity):
         return super().available and frame is not None and (exists is None or exists(frame))
 
 
+class ReframeSettingEntity(ReframeFrameEntity):
+    """A frame setting: the frame's own value, or the server's default."""
+
+    def __init__(
+        self,
+        coordinator: ReframeCoordinator,
+        frame_id: str,
+        description: EntityDescription,
+        setting_key: str | None = None,
+    ) -> None:
+        """Set up for the setting with the description's key, or setting_key."""
+        super().__init__(coordinator, frame_id, description)
+        self.setting_key = setting_key or description.key
+
+    @property
+    def setting(self) -> str | None:
+        """The setting's value as the server stores it."""
+        return (self.frame.get("settings") or {}).get(self.setting_key)
+
+    @property
+    @override
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"follows_server_default": self.setting_key not in (self.frame.get("own_settings") or [])}
+
+    async def async_set_setting(self, value: str) -> None:
+        """Give the frame its own value; the server's default makes it follow the default again."""
+        await self.coordinator.async_action(
+            self.coordinator.client.update_frame(self.frame_id, {"settings": {self.setting_key: value}})
+        )
+
+
 @callback
 def async_add_frame_entities(
     coordinator: ReframeCoordinator,
