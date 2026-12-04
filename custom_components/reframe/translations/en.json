@@ -77,9 +77,6 @@
       "screenshot": {
         "name": "Take screenshot"
       },
-      "screen_schedule": {
-        "name": "Screen back to schedule"
-      },
       "sync": {
         "name": "Sync albums"
       },
@@ -198,7 +195,7 @@
           "schedule": "Off hours",
           "dark": "Dark room",
           "touch": "Woken by a touch",
-          "hold": "Held by hand",
+          "hold": "Set by you",
           "on": "On hours"
         }
       },
@@ -220,10 +217,10 @@
         "name": "Screen",
         "state_attributes": {
           "held": {
-            "name": "Held by hand"
+            "name": "Set by you"
           },
           "held_until": {
-            "name": "Held until"
+            "name": "Set until"
           }
         }
       },
@@ -269,6 +266,9 @@
             "name": "Follows server default"
           }
         }
+      },
+      "follow_schedule": {
+        "name": "Follow schedule"
       }
     },
     "time": {

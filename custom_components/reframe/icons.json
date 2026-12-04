@@ -9,9 +9,6 @@
       "screenshot": {
         "default": "mdi:monitor-screenshot"
       },
-      "screen_schedule": {
-        "default": "mdi:calendar-clock"
-      },
       "sync": {
         "default": "mdi:sync"
       },
@@ -113,6 +110,12 @@
         "default": "mdi:weather-night",
         "state": {
           "off": "mdi:weather-sunny"
+        }
+      },
+      "follow_schedule": {
+        "default": "mdi:calendar-clock",
+        "state": {
+          "off": "mdi:calendar-remove"
         }
       }
     },

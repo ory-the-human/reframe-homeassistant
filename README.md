@@ -94,7 +94,7 @@ follows the server's default (Settings → Frame defaults in reframe), false whe
 | Take screenshot (button, diagnostic) | Asks for a new screenshot; it arrives in a few seconds. | |
 | Restart (button, config) | Reboots the frame. | |
 | Screen (switch) | The screen on or off by hand. | agent 0.5.0 |
-| Screen back to schedule (button) | Ends a hold: the schedule and room light decide again. | agent 0.5.0 |
+| Follow schedule (switch) | On while the schedule and the room's light decide the screen. Turning the Screen switch turns it off; turning it on goes back to the schedule. Turning it off keeps the screen as it is until the schedule next switches. | agent 0.5.0 |
 | Screen brightness (number) | 1–100 %. | agent 0.5.0 |
 | Fixed brightness (switch, config) | On while reframe sets the brightness; off leaves it to the frame. | agent 0.5.0 |
 | Video sound (switch, config) | Videos play with sound. | |
@@ -104,7 +104,7 @@ follows the server's default (Settings → Frame defaults in reframe), false whe
 | Turn off when dark (switch, config) | The screen is off while the room is dark; a touch wakes it for 5 minutes. | |
 | Dark below (number, config) | The room counts as dark below this many lux. | |
 | Dark for at least (number, config) | Seconds of dark before the screen turns off. | |
-| Screen reason (sensor) | What decided the screen: on hours, off hours (the schedule), dark room, a touch, or held by hand; `text` attribute. | |
+| Screen reason (sensor) | What decided the screen: on hours, off hours (the schedule), dark room, a touch, or set by you; `text` attribute. | |
 | Illuminance (sensor) | The room light in lux, from frames with a light sensor. | |
 | Online (binary sensor, diagnostic) | Off after 3 minutes without a report. | |
 | Last seen (sensor, diagnostic) | The frame's last report. | |

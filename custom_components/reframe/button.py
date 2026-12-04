@@ -14,14 +14,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .api import ReframeClient
 from .coordinator import ReframeConfigEntry, ReframeCoordinator
-from .entity import (
-    Frame,
-    ReframeFrameEntity,
-    ReframeServerEntity,
-    async_add_frame_entities,
-    hand_control,
-    has_agent,
-)
+from .entity import Frame, ReframeFrameEntity, ReframeServerEntity, async_add_frame_entities, has_agent
 from .settings import display_settings
 
 PARALLEL_UPDATES = 1
@@ -49,12 +42,6 @@ FRAME_BUTTONS = (
         entity_category=EntityCategory.CONFIG,
         exists_fn=has_agent,
         press_fn=lambda client, frame_id: client.reboot(frame_id),
-    ),
-    ReframeFrameButtonDescription(
-        key="screen_schedule",
-        translation_key="screen_schedule",
-        exists_fn=hand_control,
-        press_fn=lambda client, frame_id: client.release_screen(frame_id),
     ),
 )
 

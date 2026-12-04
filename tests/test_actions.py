@@ -92,12 +92,21 @@ async def test_screen_switch(
     assert reframe.calls("PUT", f"/frames/{KITCHEN}/screen")[-1] == {"on": True, "until": None}
 
 
-async def test_back_to_schedule(
+async def test_follow_schedule(
     hass: HomeAssistant, reframe: FakeReframe, setup_integration: MockConfigEntry
 ) -> None:
-    """The button removes the hold."""
-    await _call(hass, BUTTON_DOMAIN, SERVICE_PRESS, "button.kitchen_screen_back_to_schedule")
+    """Off keeps the screen as it is; setting the screen turns it off; on goes back to the schedule."""
+    assert hass.states.get("switch.kitchen_follow_schedule").state == "on"
+    await _call(hass, SWITCH_DOMAIN, SERVICE_TURN_OFF, "switch.kitchen_follow_schedule")
+    assert reframe.calls("PUT", f"/frames/{KITCHEN}/screen") == [{"on": True, "until": None}]
+    assert hass.states.get("switch.kitchen_follow_schedule").state == "off"
+
+    await _call(hass, SWITCH_DOMAIN, SERVICE_TURN_ON, "switch.kitchen_follow_schedule")
     assert len(reframe.calls("DELETE", f"/frames/{KITCHEN}/screen")) == 1
+    assert hass.states.get("switch.kitchen_follow_schedule").state == "on"
+
+    await _call(hass, SWITCH_DOMAIN, SERVICE_TURN_OFF, "switch.kitchen_screen")
+    assert hass.states.get("switch.kitchen_follow_schedule").state == "off"
 
 
 async def test_hold_screen_action(

@@ -63,7 +63,7 @@ async def test_kiosk_frame_entities(
         "select.kitchen_album",
         "button.kitchen_take_screenshot",
         "button.kitchen_restart",
-        "button.kitchen_screen_back_to_schedule",
+        "switch.kitchen_follow_schedule",
         "binary_sensor.kitchen_online",
         "sensor.kitchen_status",
         "sensor.kitchen_photos",

@@ -52,6 +52,9 @@ class ReframeSwitchDescription(SwitchEntityDescription):
 
 
 SCREEN = ReframeSwitchDescription(key="screen", translation_key="screen", exists_fn=hand_control)
+FOLLOW_SCHEDULE = ReframeSwitchDescription(
+    key="follow_schedule", translation_key="follow_schedule", exists_fn=hand_control
+)
 FIXED_BRIGHTNESS = ReframeSwitchDescription(
     key="fixed_brightness",
     translation_key="fixed_brightness",
@@ -86,9 +89,15 @@ async def async_setup_entry(
 ) -> None:
     """Add the switches of each frame that has them."""
     coordinator = entry.runtime_data
-    descriptions = (SCREEN, FIXED_BRIGHTNESS, *setting_descriptions(coordinator.frame_settings))
+    descriptions = (
+        SCREEN,
+        FOLLOW_SCHEDULE,
+        FIXED_BRIGHTNESS,
+        *setting_descriptions(coordinator.frame_settings),
+    )
     classes: dict[str, type[SwitchEntity]] = {
         SCREEN.key: ScreenSwitch,
+        FOLLOW_SCHEDULE.key: FollowScheduleSwitch,
         FIXED_BRIGHTNESS.key: FixedBrightnessSwitch,
         SCHEDULE: NightSwitch,
     }
@@ -99,8 +108,29 @@ async def async_setup_entry(
     async_add_frame_entities(coordinator, entry, async_add_entities, lambda _: descriptions, make)
 
 
+class FollowScheduleSwitch(ReframeFrameEntity, SwitchEntity):
+    """On while the schedule and the room's light decide the screen; off while you've set it."""
+
+    @property
+    @override
+    def is_on(self) -> bool:
+        return not (self.frame.get("screen") or {}).get("hold")
+
+    @override
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self.coordinator.async_action(self.coordinator.client.release_screen(self.frame_id))
+
+    @override
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        # Keeps the screen as it is until the schedule next switches.
+        on = (self.frame.get("screen") or {}).get("on")
+        await self.coordinator.async_action(
+            self.coordinator.client.hold_screen(self.frame_id, on is not False)
+        )
+
+
 class ScreenSwitch(ReframeFrameEntity, SwitchEntity):
-    """The screen: on and off by hand, held until the schedule next switches it."""
+    """The screen: on or off as you set it, until the schedule next switches it."""
 
     @property
     def _screen(self) -> dict[str, Any]:
