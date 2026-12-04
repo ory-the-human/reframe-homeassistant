@@ -127,11 +127,10 @@ Changing a setting here gives the frame its own value; choosing the server's def
 it follow the default again (that's how reframe stores it). *Use server defaults for display
 settings* sets all of them back at once.
 
-**The night.** reframe stores the screen schedule as "always on" or the hours it's off, so it
-keeps no times while *Turn off at night* is off. The integration remembers the last times (also
-across restarts) and still shows them; turning the night on again uses them. A frame that never
-had a night starts from the server's default night, or 23:00 to 07:00. Setting either time turns
-the night on.
+**The night.** Turning *Turn off at night* off keeps its hours in reframe, so turning it on
+again, here or on the frame's page, brings them back. Setting a time while the night is off
+keeps it off, with the new hours. A frame that never had a night starts from the server's default
+night, or 23:00 to 07:00.
 
 ### Action: `reframe.hold_screen`
 

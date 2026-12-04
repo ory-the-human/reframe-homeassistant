@@ -27,6 +27,12 @@ def parse_schedule(value: str | None) -> tuple[str, str] | None:
     return None
 
 
+def schedule_hours(value: str | None) -> tuple[str, str] | None:
+    """The night's hours, also while it's off: 'always 23:00-07:00' is always on, keeping them."""
+    value = value or ""
+    return parse_schedule(value.removeprefix(ALWAYS_ON + " ") if value.startswith(ALWAYS_ON + " ") else value)
+
+
 def has_setting(key: str) -> Callable[[dict[str, Any]], bool]:
     """Whether the frame's view lists the setting, i.e. it applies to the frame."""
     return lambda frame: key in (frame.get("settings") or {})

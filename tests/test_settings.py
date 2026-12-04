@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry, mock_restore_cache
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from homeassistant.components.button import DOMAIN as BUTTON_DOMAIN, SERVICE_PRESS
 from homeassistant.components.number import DOMAIN as NUMBER_DOMAIN, SERVICE_SET_VALUE
@@ -13,7 +13,7 @@ from homeassistant.components.select import DOMAIN as SELECT_DOMAIN, SERVICE_SEL
 from homeassistant.components.switch import DOMAIN as SWITCH_DOMAIN
 from homeassistant.components.time import DOMAIN as TIME_DOMAIN, SERVICE_SET_VALUE as SERVICE_SET_TIME
 from homeassistant.const import ATTR_ENTITY_ID, SERVICE_TURN_OFF, SERVICE_TURN_ON, EntityCategory
-from homeassistant.core import HomeAssistant, State
+from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 
@@ -191,16 +191,13 @@ async def test_refused_setting(
 async def test_night_off_and_on(
     hass: HomeAssistant, reframe: FakeReframe, setup_integration: MockConfigEntry
 ) -> None:
-    """Turning the night off sends always and keeps showing its times; on again brings them back."""
+    """Turning the night off keeps its hours on the server; on again brings them back."""
     await _call(hass, TIME_DOMAIN, SERVICE_SET_TIME, "time.kitchen_screen_on_at", time="06:30:00")
     assert _sent(reframe, KITCHEN)[-1] == {"settings": {"screen_schedule": "23:00-06:30"}}
 
     await _call(hass, SWITCH_DOMAIN, SERVICE_TURN_OFF, "switch.kitchen_turn_off_at_night")
-    assert _sent(reframe, KITCHEN)[-1] == {"settings": {"screen_schedule": "always"}}
-    night = hass.states.get("switch.kitchen_turn_off_at_night")
-    assert night.state == "off"
-    # always is the server's default.
-    assert night.attributes["follows_server_default"] is True
+    assert _sent(reframe, KITCHEN)[-1] == {"settings": {"screen_schedule": "always 23:00-06:30"}}
+    assert hass.states.get("switch.kitchen_turn_off_at_night").state == "off"
     assert hass.states.get("time.kitchen_screen_off_at").state == "23:00:00"
     assert hass.states.get("time.kitchen_screen_on_at").state == "06:30:00"
 
@@ -212,14 +209,14 @@ async def test_night_off_and_on(
 async def test_night_on_from_always(
     hass: HomeAssistant, reframe: FakeReframe, setup_integration: MockConfigEntry
 ) -> None:
-    """A frame that never had a night gets 23:00 to 07:00; a time turns the night on with it."""
+    """A frame that never had a night gets 23:00 to 07:00; a time set while it's off keeps it off."""
     await _call(hass, SWITCH_DOMAIN, SERVICE_TURN_ON, "switch.hallway_turn_off_at_night")
     assert _sent(reframe, HALLWAY) == [{"settings": {"screen_schedule": "23:00-07:00"}}]
 
     await _call(hass, SWITCH_DOMAIN, SERVICE_TURN_OFF, "switch.hallway_turn_off_at_night")
     await _call(hass, TIME_DOMAIN, SERVICE_SET_TIME, "time.hallway_screen_off_at", time="22:15:00")
-    assert _sent(reframe, HALLWAY)[-1] == {"settings": {"screen_schedule": "22:15-07:00"}}
-    assert hass.states.get("switch.hallway_turn_off_at_night").state == "on"
+    assert _sent(reframe, HALLWAY)[-1] == {"settings": {"screen_schedule": "always 22:15-07:00"}}
+    assert hass.states.get("switch.hallway_turn_off_at_night").state == "off"
     assert hass.states.get("time.hallway_screen_off_at").state == "22:15:00"
 
 
@@ -243,21 +240,6 @@ async def test_night_from_server_default(
     assert hass.states.get("time.hallway_screen_off_at").state == "22:00:00"
     await _call(hass, SWITCH_DOMAIN, SERVICE_TURN_ON, "switch.hallway_turn_off_at_night")
     assert _sent(reframe, HALLWAY) == [{"settings": {"screen_schedule": "22:00-06:00"}}]
-
-
-async def test_night_restored(
-    hass: HomeAssistant, reframe: FakeReframe, config_entry: MockConfigEntry
-) -> None:
-    """The times of a night that was off before a restart come back from Home Assistant."""
-    mock_restore_cache(
-        hass,
-        [State("time.hallway_screen_off_at", "21:30:00"), State("time.hallway_screen_on_at", "06:45:00")],
-    )
-    await _setup(hass, config_entry)
-    assert hass.states.get("time.hallway_screen_off_at").state == "21:30:00"
-    assert hass.states.get("time.hallway_screen_on_at").state == "06:45:00"
-    await _call(hass, SWITCH_DOMAIN, SERVICE_TURN_ON, "switch.hallway_turn_off_at_night")
-    assert _sent(reframe, HALLWAY) == [{"settings": {"screen_schedule": "21:30-06:45"}}]
 
 
 async def test_server_defaults_button(

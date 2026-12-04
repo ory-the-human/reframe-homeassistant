@@ -169,7 +169,7 @@ class FakeReframe:
                 return f"no frame setting {key!r}"
             value = "" if value is None else str(value)
             if key == "screen_schedule" and value not in ("", "always"):
-                off, _, on = value.partition("-")
+                off, _, on = value.removeprefix("always ").partition("-")
                 if not (re.fullmatch(r"\d\d:\d\d", off) and re.fullmatch(r"\d\d:\d\d", on)) or off == on:
                     return "schedule: give 'always' or the hours the screen is off, like 23:00-07:00."
             if value and described[key]["kind"] == "number":

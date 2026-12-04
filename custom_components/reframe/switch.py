@@ -211,4 +211,5 @@ class NightSwitch(ReframeSettingEntity, SwitchEntity):
 
     @override
     async def async_turn_off(self, **kwargs: Any) -> None:
-        await self.async_set_setting(ALWAYS_ON)
+        # Keeps the hours on the server, for turning the night back on.
+        await self.async_set_setting(f"{ALWAYS_ON} {'-'.join(self.coordinator.night(self.frame_id))}")

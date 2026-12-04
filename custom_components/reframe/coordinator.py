@@ -14,7 +14,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .api import ReframeApiError, ReframeAuthError, ReframeClient, ReframeError
 from .const import DOMAIN, FOLLOW_UP_DELAY, LOGGER, UPDATE_INTERVAL
-from .settings import DEFAULT_NIGHT, SCHEDULE, parse_schedule
+from .settings import DEFAULT_NIGHT, SCHEDULE, parse_schedule, schedule_hours
 
 type ReframeConfigEntry = ConfigEntry[ReframeCoordinator]
 
@@ -65,8 +65,6 @@ class ReframeCoordinator(DataUpdateCoordinator[ReframeData]):
         self.etag: str | None = None
         # What each frame setting is, by key; read once per setup.
         self.frame_settings: dict[str, dict[str, Any]] = {}
-        # Each frame's last night, to turn it back on with after the schedule is "always".
-        self.nights: dict[str, tuple[str, str]] = {}
         self._follow_up: CALLBACK_TYPE | None = None
 
     async def _fetch[T](self, call: Awaitable[T]) -> T:
@@ -92,18 +90,13 @@ class ReframeCoordinator(DataUpdateCoordinator[ReframeData]):
         if state is None:
             return self.data
         self.etag = etag
-        data = ReframeData.from_state(state)
-        for frame_id, frame in data.frames.items():
-            if night := parse_schedule((frame.get("settings") or {}).get(SCHEDULE)):
-                self.nights[frame_id] = night
-        return data
+        return ReframeData.from_state(state)
 
     def night(self, frame_id: str) -> tuple[str, str]:
-        """When the frame's screen turns off and on: its schedule, else its last, the server's or 23-7."""
+        """When the frame's screen turns off and on: its hours (kept while it's off), else the server's or 23-7."""
         frame = self.data.frames.get(frame_id) or {}
         return (
-            parse_schedule((frame.get("settings") or {}).get(SCHEDULE))
-            or self.nights.get(frame_id)
+            schedule_hours((frame.get("settings") or {}).get(SCHEDULE))
             or parse_schedule((self.frame_settings.get(SCHEDULE) or {}).get("default"))
             or DEFAULT_NIGHT
         )
