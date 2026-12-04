@@ -16,7 +16,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .coordinator import ReframeConfigEntry, ReframeCoordinator
-from .entity import Frame, ReframeFrameEntity, agent_report, async_add_frame_entities, hand_control
+from .entity import Frame, ReframeFrameEntity, async_add_frame_entities, hand_control
 
 PARALLEL_UPDATES = 1
 
@@ -31,11 +31,11 @@ def brightness_set(frame: Frame) -> int | None:
 
 
 def brightness_reported(frame: Frame) -> int | None:
-    """The brightness the frame last reported, as a percent of 0-255."""
-    raw = (agent_report(frame).get("screen") or {}).get("brightness")
-    if not isinstance(raw, (int, float)):
+    """The brightness the frame last reported, in percent."""
+    value = (frame.get("screen") or {}).get("brightness")
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
         return None
-    return max(1, min(100, round(raw * 100 / 255)))
+    return max(1, min(100, round(value)))
 
 
 def has_brightness(frame: Frame) -> bool:
@@ -86,8 +86,7 @@ class ScreenSwitch(ReframeFrameEntity, SwitchEntity):
     def _pending_hold(self) -> dict[str, Any] | None:
         """A hold the frame hasn't applied yet."""
         hold = self._screen.get("hold")
-        reported = (agent_report(self.frame).get("screen") or {}).get("hold")
-        return hold if hold and hold.get("id") != reported else None
+        return hold if hold and self._screen.get("hold_pending") else None
 
     @property
     @override

@@ -150,9 +150,10 @@ class ReframeClient:
         """DELETE /frames/<id>/screen: back to the schedule."""
         return await self._json("DELETE", f"/frames/{frame_id}/screen")
 
-    async def frame_albums(self, frame_id: str, body: dict[str, Any]) -> dict[str, Any]:
-        """POST /frames/<id>/albums."""
-        return await self._json("POST", f"/frames/{frame_id}/albums", body)
+    async def set_frame_albums(self, frame_id: str, album_ids: list[str] | None) -> dict[str, Any]:
+        """PUT /frames/<id>/albums: exactly these albums, or every album for None."""
+        body = {"every": True} if album_ids is None else {"albums": album_ids}
+        return await self._json("PUT", f"/frames/{frame_id}/albums", body)
 
     # Actions
 

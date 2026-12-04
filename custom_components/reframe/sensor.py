@@ -101,8 +101,8 @@ FRAME_SENSORS = (
         device_class=SensorDeviceClass.ILLUMINANCE,
         native_unit_of_measurement=LIGHT_LUX,
         state_class=SensorStateClass.MEASUREMENT,
-        value_fn=lambda f: (agent_report(f).get("screen") or {}).get("lux"),
-        exists_fn=lambda f: (agent_report(f).get("screen") or {}).get("lux") is not None,
+        value_fn=lambda f: (f.get("screen") or {}).get("lux"),
+        exists_fn=lambda f: (f.get("screen") or {}).get("lux") is not None,
     ),
     ReframeFrameSensorDescription(
         key="last_seen",

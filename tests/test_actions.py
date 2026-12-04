@@ -83,7 +83,7 @@ async def test_screen_switch(
     # The frame applies the hold, then a touch wakes it.
     frame = reframe.frame(KITCHEN)
     frame["agent"]["screen"]["hold"] = "h-new"
-    frame["screen"].update({"on": True, "why": "touch"})
+    frame["screen"].update({"on": True, "why": "touch", "hold_pending": False})
     reframe.changed()
     await setup_integration.runtime_data.async_refresh()
     assert hass.states.get("switch.kitchen_screen").state == "on"
@@ -149,30 +149,22 @@ async def test_brightness(
 async def test_select_album(
     hass: HomeAssistant, reframe: FakeReframe, setup_integration: MockConfigEntry
 ) -> None:
-    """Picking an album shows it and hides the others; every album turns them all on."""
+    """Picking an album sets it as the frame's only one, in one call; every album turns them all on."""
     await _call(hass, SELECT_DOMAIN, SERVICE_SELECT_OPTION, "select.kitchen_album", option="Trips")
-    assert reframe.calls("POST", f"/frames/{KITCHEN}/albums") == [
-        {"album": "gp-99", "show": True},
-        {"album": "local-1a2b3c4d5e6f", "show": False},
-    ]
+    assert reframe.calls("PUT", f"/frames/{KITCHEN}/albums") == [{"albums": ["gp-99"]}]
     assert hass.states.get("select.kitchen_album").state == "Trips"
 
     await _call(hass, SELECT_DOMAIN, SERVICE_SELECT_OPTION, "select.kitchen_album", option="every_album")
-    assert reframe.calls("POST", f"/frames/{KITCHEN}/albums")[-1] == {"every": True}
+    assert reframe.calls("PUT", f"/frames/{KITCHEN}/albums")[-1] == {"every": True}
     assert hass.states.get("select.kitchen_album").state == "every_album"
 
 
 async def test_select_album_from_every(
     hass: HomeAssistant, reframe: FakeReframe, setup_integration: MockConfigEntry
 ) -> None:
-    """From every album, the frame first lists them all, then hides the rest."""
+    """From every album, one album is still a single call."""
     await _call(hass, SELECT_DOMAIN, SERVICE_SELECT_OPTION, "select.hallway_album", option="Garden")
-    assert reframe.calls("POST", "/frames/f-0b0b0b/albums") == [
-        {"every": False},
-        {"album": "local-2222", "show": True},
-        {"album": "local-1a2b3c4d5e6f", "show": False},
-        {"album": "gp-99", "show": False},
-    ]
+    assert reframe.calls("PUT", "/frames/f-0b0b0b/albums") == [{"albums": ["local-2222"]}]
     assert hass.states.get("select.hallway_album").state == "Garden"
 
 

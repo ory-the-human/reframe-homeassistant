@@ -89,21 +89,7 @@ class AlbumSelect(ReframeFrameEntity, SelectEntity):
 
     @override
     async def async_select_option(self, option: str) -> None:
-        client = self.coordinator.client
-        if option == EVERY_ALBUM:
-            await self.coordinator.async_action(client.frame_albums(self.frame_id, {"every": True}))
-            return
-        album_id = self._albums()[option]
-
-        async def _only(frame_id: str) -> None:
-            frame = self.frame
-            if frame.get("every_album"):
-                # Lists every current album, so they can be hidden one by one.
-                frame = await client.frame_albums(frame_id, {"every": False})
-            # Show the new one first: hiding a frame's only album is refused.
-            frame = await client.frame_albums(frame_id, {"album": album_id, "show": True})
-            for album in frame.get("albums") or []:
-                if album.get("id") != album_id:
-                    frame = await client.frame_albums(frame_id, {"album": album["id"], "show": False})
-
-        await self.coordinator.async_action(_only(self.frame_id))
+        album_ids = None if option == EVERY_ALBUM else [self._albums()[option]]
+        await self.coordinator.async_action(
+            self.coordinator.client.set_frame_albums(self.frame_id, album_ids)
+        )

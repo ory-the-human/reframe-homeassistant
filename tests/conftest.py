@@ -139,8 +139,9 @@ class FakeReframe:
             if action == "screen":
                 if method.upper() == "PUT":
                     frame["screen"]["hold"] = {"id": "h-new", "on": data["on"], "until": data.get("until")}
+                    frame["screen"]["hold_pending"] = True
                 else:
-                    frame["screen"]["hold"] = None
+                    frame["screen"].update(hold=None, hold_pending=False)
                 return self._reply(method, url, body=frame)
             if action == "albums":
                 self._albums(frame, data)
@@ -153,15 +154,10 @@ class FakeReframe:
 
     def _albums(self, frame: dict[str, Any], data: dict[str, Any]) -> None:
         names = {a["id"]: a["name"] for a in self.albums}
-        if "every" in data:
-            frame["every_album"] = data["every"]
-            frame["albums"] = [] if data["every"] else [{"id": i, "name": n} for i, n in names.items()]
-            return
-        shown = [a for a in frame["albums"] if a["id"] != data["album"]]
-        if data["show"]:
-            shown.append({"id": data["album"], "name": names[data["album"]]})
-        frame["albums"] = shown
-        frame["every_album"] = False
+        frame["every_album"] = bool(data.get("every"))
+        frame["albums"] = (
+            [] if frame["every_album"] else [{"id": i, "name": names[i]} for i in data["albums"]]
+        )
 
 
 @pytest.fixture
