@@ -189,6 +189,15 @@
       "photos": {
         "name": "Photos"
       },
+      "viewers": {
+        "name": "Showing",
+        "unit_of_measurement": "screens",
+        "state_attributes": {
+          "last_seen": {
+            "name": "Last seen"
+          }
+        }
+      },
       "screen_status": {
         "name": "Screen status",
         "state_attributes": {
@@ -319,6 +328,12 @@
     },
     "same_times": {
       "message": "The screen can't turn off and on at the same time."
+    },
+    "entry_not_loaded": {
+      "message": "That reframe server isn't set up."
+    },
+    "unknown_album": {
+      "message": "reframe has no album {album}."
     }
   },
   "services": {
@@ -337,6 +352,24 @@
         "duration": {
           "name": "Duration",
           "description": "How long the setting lasts, instead of an end time."
+        }
+      }
+    },
+    "add_frame": {
+      "name": "Add frame",
+      "description": "Adds a Home Assistant frame in reframe: a frame a reframe frame card shows on a dashboard. Returns its frame_id.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Server",
+          "description": "The reframe server to add the frame to."
+        },
+        "name": {
+          "name": "Name",
+          "description": "The frame's name, like Living room."
+        },
+        "album": {
+          "name": "Album",
+          "description": "The album to show, by name or id. Leave it out to show every album."
         }
       }
     }

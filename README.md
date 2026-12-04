@@ -13,6 +13,7 @@ more way in. Frames are added and removed in reframe; Home Assistant follows wit
 - Home Assistant **2026.10** or later.
 - For the screen, brightness and slideshow controls: kiosk frames on agent **0.5.0** or later.
   Older frames get the rest; the controls appear by themselves once the frame updates.
+- For Home Assistant frames (shown by a card on a dashboard): reframe **0.2.0** or later.
 
 ## Install
 
@@ -84,6 +85,19 @@ follows the server's default (Settings → Frame defaults in reframe), false whe
 | Show date taken (switch) | The date under each photo. |
 | Use server defaults for display settings (button) | Drops the frame's own slideshow and screen settings, so it follows the server's defaults again. Albums and brightness stay. |
 
+### Home Assistant frames
+
+A Home Assistant frame (kind `ha`) is a slideshow a card on a Home Assistant dashboard shows.
+It gets the album select, the slideshow settings above, *Status* and *Photos*, and:
+
+| Entity | What it is |
+|---|---|
+| Showing (sensor) | On how many screens a card shows the frame now; `last_seen` attribute, the last check-in from a card. 0 when no card has shown it for 3 minutes. |
+| Now showing (image) | The photo the most recently checked-in card shows (a still for a video). |
+
+Not being on a screen is normal for these frames: *Status* is then `off` ("Not on screen"), never
+a warning, and the device stays available.
+
 ### Kiosk frames
 
 | Entity | What it is | Needs |
@@ -153,6 +167,19 @@ data:
   duration: "01:30:00"   # or until: "2026-12-24 07:00:00"; neither = until the schedule switches
 ```
 
+### Action: `reframe.add_frame`
+
+Adds a Home Assistant frame in reframe and returns its id once its device is in Home Assistant:
+
+```yaml
+action: reframe.add_frame
+data:
+  config_entry_id: 01JXYZ...   # the reframe server
+  name: Living room
+  album: Family                # optional, by name or id; without it the frame shows every album
+response_variable: added       # added.frame_id
+```
+
 ## How it works
 
 The integration asks the server for `GET /api/v1/state` every 10 seconds, sending the last ETag,
@@ -162,6 +189,12 @@ frames for Home Assistant.
 
 Frames removed in reframe lose their device in Home Assistant. A frame's device can't be deleted
 from Home Assistant while the frame is still in reframe.
+
+Home Assistant frames are played by the dashboard card, which never talks to reframe itself: the
+integration passes the playlist, photos and videos (with range requests), check-ins and the
+slideshow engine through views under `/api/reframe/`, behind Home Assistant's login. So reframe's
+address, token and frame keys never reach the browser, and an `https` dashboard has no mixed
+content.
 
 **Diagnostics** (the integration's ⋮ menu) download the server's last state, with the token and
 the frames' slideshow keys taken out.

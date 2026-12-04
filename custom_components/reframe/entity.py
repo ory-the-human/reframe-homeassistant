@@ -17,6 +17,14 @@ from .coordinator import ReframeConfigEntry, ReframeCoordinator
 
 type Frame = dict[str, Any]
 
+# A frame shown by cards on Home Assistant dashboards.
+HA_KIND = "ha"
+
+
+def is_ha(frame: Frame) -> bool:
+    """Whether the frame is a Home Assistant frame."""
+    return frame.get("kind") == HA_KIND
+
 
 def has_agent(frame: Frame) -> bool:
     """Whether the frame runs reframe's agent (a kiosk frame)."""

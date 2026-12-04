@@ -70,7 +70,7 @@ async def test_devices(
     assert kitchen.configuration_url == f"{URL}/frames/f-3a9c01"
 
     devices = dr.async_entries_for_config_entry(device_registry, setup_integration.entry_id)
-    assert len(devices) == 4
+    assert len(devices) == 5
 
 
 async def test_poll_uses_etag(

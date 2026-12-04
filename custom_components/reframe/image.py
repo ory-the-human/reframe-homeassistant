@@ -15,7 +15,7 @@ from homeassistant.util import dt as dt_util
 from .api import ReframeError
 from .const import LOGGER
 from .coordinator import ReframeConfigEntry, ReframeCoordinator
-from .entity import Frame, ReframeFrameEntity, async_add_frame_entities, has_agent, slideshow_control
+from .entity import Frame, ReframeFrameEntity, async_add_frame_entities, has_agent, is_ha, slideshow_control
 
 PARALLEL_UPDATES = 0
 
@@ -45,7 +45,8 @@ class ReframeImageDescription(ImageEntityDescription):
 SHOWING = ReframeImageDescription(
     key="showing",
     translation_key="showing",
-    exists_fn=slideshow_control,
+    # Home Assistant frames report what their cards show.
+    exists_fn=lambda f: slideshow_control(f) or is_ha(f),
     version_fn=lambda f: (s := showing(f)) and (s.get("id"), s.get("since")),
     updated_fn=lambda f: (showing(f) or {}).get("since"),
     path_fn=showing_path,

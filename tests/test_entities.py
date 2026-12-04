@@ -184,6 +184,48 @@ async def test_browser_frame_entities(
     assert album.attributes["albums"] == ["Family", "Trips"]
 
 
+async def test_ha_frame_entities(
+    hass: HomeAssistant, entity_registry: er.EntityRegistry, setup_integration: MockConfigEntry
+) -> None:
+    """A Home Assistant frame: its album, slideshow settings, Showing, Now showing and status."""
+    assert _ids(entity_registry, setup_integration, "f-4a4a4a") == {
+        "select.living_room_album",
+        "sensor.living_room_status",
+        "sensor.living_room_photos",
+        "sensor.living_room_showing",
+        "image.living_room_now_showing",
+    } | _settings("living_room", SLIDESHOW)
+    showing = hass.states.get("sensor.living_room_showing")
+    assert showing.state == "2"
+    assert showing.attributes["unit_of_measurement"] == "screens"
+    assert showing.attributes["last_seen"].isoformat() == "2025-12-02T18:28:20+00:00"
+    status = hass.states.get("sensor.living_room_status")
+    assert status.state == "ok"
+    assert status.attributes["text"] == "Showing on 2 screens"
+    assert hass.states.get("select.living_room_album").state == "every_album"
+
+
+async def test_ha_frame_not_on_screen(
+    hass: HomeAssistant, reframe: FakeReframe, config_entry: MockConfigEntry
+) -> None:
+    """No card showing it: 0 screens, a neutral status, and no photo."""
+    frame = reframe.frame("f-4a4a4a")
+    frame.update(
+        viewers={"count": 0, "last_seen": None},
+        status={"state": "off", "text": "Not on screen"},
+        slideshow={"control": False, "paused": False, "showing": None},
+    )
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    showing = hass.states.get("sensor.living_room_showing")
+    assert showing.state == "0"
+    assert showing.attributes["last_seen"] is None
+    assert hass.states.get("sensor.living_room_status").state == "off"
+    assert hass.states.get("image.living_room_now_showing").state == "unknown"
+
+
 async def test_server_entities(
     hass: HomeAssistant, entity_registry: er.EntityRegistry, setup_integration: MockConfigEntry
 ) -> None:
@@ -226,6 +268,10 @@ async def test_images(
     resp = await client.get("/api/image_proxy/image.kitchen_last_screenshot")
     assert resp.status == HTTPStatus.OK
     assert await resp.read() == PNG
+
+    resp = await client.get("/api/image_proxy/image.living_room_now_showing")
+    assert resp.status == HTTPStatus.OK
+    assert await resp.read() == JPEG
 
     picture = hass.states.get("media_player.kitchen").attributes[ATTR_ENTITY_PICTURE]
     resp = await client.get(picture)

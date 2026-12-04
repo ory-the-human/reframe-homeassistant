@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+from contextlib import AbstractAsyncContextManager
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 import aiohttp
 
 API = "/api/v1"
 TIMEOUT = aiohttp.ClientTimeout(total=15)
+# Videos can take a while to send; only waiting for the server counts.
+STREAM_TIMEOUT = aiohttp.ClientTimeout(total=None, sock_connect=15, sock_read=60)
+ENGINE = "/static/slideshow-engine.js"
 
 
 class ReframeError(Exception):
@@ -69,9 +73,10 @@ class ReframeClient:
         path: str,
         body: dict[str, Any] | None = None,
         headers: dict[str, str] | None = None,
+        api: bool = True,
     ) -> tuple[int, Any, dict[str, str]]:
         """Send a request; return the status, the JSON body (or bytes) and headers."""
-        url = f"{self.url}{API}{path}"
+        url = f"{self.url}{API if api else ''}{path}"
         kwargs: dict[str, Any] = {"headers": self._headers(headers), "timeout": TIMEOUT}
         if body is not None or method in ("POST", "PUT", "PATCH"):
             # reframe refuses a POST without a JSON content type, even when empty.
@@ -144,7 +149,47 @@ class ReframeClient:
             return None, None
         return data, headers.get("content-type")
 
+    async def playlist(self, frame_id: str, etag: str | None = None) -> tuple[Any, str | None]:
+        """GET /frames/<id>/playlist; (None, etag) when it hasn't changed since etag."""
+        headers = {"If-None-Match": etag} if etag else None
+        status, data, reply_headers = await self._request(
+            "GET", f"/frames/{frame_id}/playlist", headers=headers
+        )
+        if status == 304:
+            return None, etag
+        if not isinstance(data, dict):
+            raise ReframeConnectionError("not a playlist")
+        return data, reply_headers.get("etag")
+
+    def media(
+        self, frame_id: str, name: str, headers: dict[str, str]
+    ) -> AbstractAsyncContextManager[aiohttp.ClientResponse]:
+        """GET /frames/<id>/media/<name>, unread, for streaming it on."""
+        url = f"{self.url}{API}/frames/{frame_id}/media/{quote(name, safe='')}"
+        return self._session.get(url, headers=self._headers(headers), timeout=STREAM_TIMEOUT)
+
+    async def engine(self) -> bytes:
+        """The slideshow engine module, /static/slideshow-engine.js."""
+        _, data, _ = await self._request("GET", ENGINE, api=False)
+        if not isinstance(data, bytes):
+            raise ReframeConnectionError("not the slideshow engine")
+        return data
+
     # Changing
+
+    async def create_frame(self, kind: str, name: str, album_ids: list[str] | None = None) -> dict[str, Any]:
+        """POST /frames: a new frame, showing these albums or every album."""
+        body: dict[str, Any] = {"kind": kind, "name": name}
+        if album_ids:
+            body["albums"] = album_ids
+        frame = await self._json("POST", "/frames", body)
+        if not isinstance(frame, dict) or not frame.get("id"):
+            raise ReframeConnectionError("not a frame")
+        return frame
+
+    async def viewer(self, frame_id: str, body: dict[str, Any]) -> None:
+        """POST /frames/<id>/viewers: a card showing the frame checks in."""
+        await self._json("POST", f"/frames/{frame_id}/viewers", body)
 
     async def update_frame(self, frame_id: str, changes: dict[str, Any]) -> dict[str, Any]:
         """PATCH /frames/<id>."""
