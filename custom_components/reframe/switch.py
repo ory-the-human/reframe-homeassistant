@@ -1,4 +1,4 @@
-"""Switches: a kiosk frame's screen, whether reframe sets its brightness, and on/off settings."""
+"""Switches: a kiosk frame's screen, its schedule, automatic brightness, and on/off settings."""
 
 from __future__ import annotations
 
@@ -44,6 +44,11 @@ def has_brightness(frame: Frame) -> bool:
     return hand_control(frame) and "screen_brightness" in (frame.get("settings") or {})
 
 
+def has_screen_field(key: str) -> Callable[[Frame], bool]:
+    """Whether the frame takes hand control and its view has this screen field."""
+    return lambda frame: hand_control(frame) and key in (frame.get("screen") or {})
+
+
 @dataclass(frozen=True, kw_only=True)
 class ReframeSwitchDescription(SwitchEntityDescription):
     """A frame switch."""
@@ -53,13 +58,15 @@ class ReframeSwitchDescription(SwitchEntityDescription):
 
 SCREEN = ReframeSwitchDescription(key="screen", translation_key="screen", exists_fn=hand_control)
 FOLLOW_SCHEDULE = ReframeSwitchDescription(
-    key="follow_schedule", translation_key="follow_schedule", exists_fn=hand_control
+    key="follow_schedule",
+    translation_key="follow_schedule",
+    exists_fn=has_screen_field("follow_schedule"),
 )
-FIXED_BRIGHTNESS = ReframeSwitchDescription(
-    key="fixed_brightness",
-    translation_key="fixed_brightness",
+AUTOMATIC_BRIGHTNESS = ReframeSwitchDescription(
+    key="automatic_brightness",
+    translation_key="automatic_brightness",
     entity_category=EntityCategory.CONFIG,
-    exists_fn=has_brightness,
+    exists_fn=lambda frame: has_brightness(frame) and has_screen_field("brightness_auto")(frame),
 )
 
 # The on/off settings this integration knows.
@@ -92,13 +99,13 @@ async def async_setup_entry(
     descriptions = (
         SCREEN,
         FOLLOW_SCHEDULE,
-        FIXED_BRIGHTNESS,
+        AUTOMATIC_BRIGHTNESS,
         *setting_descriptions(coordinator.frame_settings),
     )
     classes: dict[str, type[SwitchEntity]] = {
         SCREEN.key: ScreenSwitch,
         FOLLOW_SCHEDULE.key: FollowScheduleSwitch,
-        FIXED_BRIGHTNESS.key: FixedBrightnessSwitch,
+        AUTOMATIC_BRIGHTNESS.key: AutomaticBrightnessSwitch,
         SCHEDULE: NightSwitch,
     }
 
@@ -109,24 +116,24 @@ async def async_setup_entry(
 
 
 class FollowScheduleSwitch(ReframeFrameEntity, SwitchEntity):
-    """On while the schedule and the room's light decide the screen; off while you've set it."""
+    """On while the schedule and the room's light decide the screen.
+
+    Off, the screen stays as it is until someone sets it or turns this back on.
+    """
 
     @property
     @override
-    def is_on(self) -> bool:
-        return not (self.frame.get("screen") or {}).get("hold")
+    def is_on(self) -> bool | None:
+        return (self.frame.get("screen") or {}).get("follow_schedule")
 
     @override
     async def async_turn_on(self, **kwargs: Any) -> None:
-        await self.coordinator.async_action(self.coordinator.client.release_screen(self.frame_id))
+        # Also ends any hold, so the schedule decides at once.
+        await self.coordinator.async_action(self.coordinator.client.follow_schedule(self.frame_id, True))
 
     @override
     async def async_turn_off(self, **kwargs: Any) -> None:
-        # Keeps the screen as it is until the schedule next switches.
-        on = (self.frame.get("screen") or {}).get("on")
-        await self.coordinator.async_action(
-            self.coordinator.client.hold_screen(self.frame_id, on is not False)
-        )
+        await self.coordinator.async_action(self.coordinator.client.follow_schedule(self.frame_id, False))
 
 
 class ScreenSwitch(ReframeFrameEntity, SwitchEntity):
@@ -187,26 +194,26 @@ class ScreenSwitch(ReframeFrameEntity, SwitchEntity):
         await self._hold(on, None if end is None else int(end.timestamp()))
 
 
-class FixedBrightnessSwitch(ReframeFrameEntity, SwitchEntity):
-    """On while reframe sets the brightness; off leaves it to the frame."""
+class AutomaticBrightnessSwitch(ReframeFrameEntity, SwitchEntity):
+    """On while the frame sets its brightness from the room's light; off while reframe fixes it."""
 
     @property
     @override
-    def is_on(self) -> bool:
-        return brightness_set(self.frame) is not None
+    def is_on(self) -> bool | None:
+        return (self.frame.get("screen") or {}).get("brightness_auto")
 
     @override
     async def async_turn_on(self, **kwargs: Any) -> None:
-        # Keep the brightness the frame has now, so turning this on changes nothing visible.
-        value = brightness_reported(self.frame) or 100
         await self.coordinator.async_action(
-            self.coordinator.client.update_frame(self.frame_id, {"settings": {"screen_brightness": value}})
+            self.coordinator.client.update_frame(self.frame_id, {"settings": {"screen_brightness": None}})
         )
 
     @override
     async def async_turn_off(self, **kwargs: Any) -> None:
+        # Fix the brightness the frame has now, so turning this off changes nothing visible.
+        value = brightness_reported(self.frame) or 50
         await self.coordinator.async_action(
-            self.coordinator.client.update_frame(self.frame_id, {"settings": {"screen_brightness": None}})
+            self.coordinator.client.update_frame(self.frame_id, {"settings": {"screen_brightness": value}})
         )
 
 

@@ -32,7 +32,6 @@ from .entity import (
 
 PARALLEL_UPDATES = 0
 
-SCREEN_REASONS = ["schedule", "dark", "touch", "hold", "on"]
 STATUSES = ["ok", "warn", "error", "off"]
 
 
@@ -88,12 +87,10 @@ FRAME_SENSORS = (
         exists_fn=lambda f: "photos" in f,
     ),
     ReframeFrameSensorDescription(
-        key="screen_reason",
-        translation_key="screen_reason",
-        device_class=SensorDeviceClass.ENUM,
-        options=SCREEN_REASONS,
-        value_fn=lambda f: _enum((f.get("screen") or {}).get("why"), SCREEN_REASONS),
-        attrs_fn=lambda f: {"text": (f.get("screen") or {}).get("text")},
+        key="screen_status",
+        translation_key="screen_status",
+        value_fn=lambda f: (f.get("screen") or {}).get("text"),
+        attrs_fn=lambda f: {"reason": (f.get("screen") or {}).get("why")},
         exists_fn=lambda f: f.get("screen") is not None,
     ),
     ReframeFrameSensorDescription(

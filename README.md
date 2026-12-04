@@ -93,10 +93,10 @@ follows the server's default (Settings → Frame defaults in reframe), false whe
 | Last screenshot (image, diagnostic) | The frame's last screenshot. | |
 | Take screenshot (button, diagnostic) | Asks for a new screenshot; it arrives in a few seconds. | |
 | Restart (button, config) | Reboots the frame. | |
-| Screen (switch) | The screen on or off by hand. | agent 0.5.0 |
-| Follow schedule (switch) | On while the schedule and the room's light decide the screen. Turning the Screen switch turns it off; turning it on goes back to the schedule. Turning it off keeps the screen as it is until the schedule next switches. | agent 0.5.0 |
-| Screen brightness (number) | 1–100 %. | agent 0.5.0 |
-| Fixed brightness (switch, config) | On while reframe sets the brightness; off leaves it to the frame. | agent 0.5.0 |
+| Screen (switch) | Turns the screen on or off until the schedule next switches it. | agent 0.5.0 |
+| Follow schedule (switch) | On while the night schedule and the room's light decide the screen. Off, the frame ignores both and the screen stays as it is until you change it or turn this back on. | agent 0.5.0 |
+| Screen brightness (number) | 1–100 %. Setting it fixes the brightness. | agent 0.5.0 |
+| Automatic brightness (switch, config) | On while the frame sets its brightness from the room's light; off while the brightness is fixed. | agent 0.5.0 |
 | Video sound (switch, config) | Videos play with sound. | |
 | Volume (number, config) | The slideshow's volume, 0–100 %. | |
 | Turn off at night (switch, config) | The screen is off between *Screen off at* and *Screen on at*. | |
@@ -104,23 +104,29 @@ follows the server's default (Settings → Frame defaults in reframe), false whe
 | Turn off when dark (switch, config) | The screen is off while the room is dark; a touch wakes it for 5 minutes. | |
 | Dark below (number, config) | The room counts as dark below this many lux. | |
 | Dark for at least (number, config) | Seconds of dark before the screen turns off. | |
-| Screen reason (sensor) | What decided the screen: on hours, off hours (the schedule), dark room, a touch, or set by you; `text` attribute. | |
+| Screen status (sensor) | The screen as reframe describes it, like *Off for the night until 07:00* or *On: set by you until 20:30*. Its `reason` attribute is what decided it: `schedule`, `on`, `dark`, `touch`, `hold` (set by you) or `manual` (not following the schedule). | |
 | Illuminance (sensor) | The room light in lux, from frames with a light sensor. | |
 | Online (binary sensor, diagnostic) | Off after 3 minutes without a report. | |
 | Last seen (sensor, diagnostic) | The frame's last report. | |
 | *Name* temperature (sensors, diagnostic) | One per sensor the frame reports, like CPU. | |
 | Address (sensor, diagnostic) | The frame's IP address. | |
 
-**The screen switch.** Turning it on or off holds the screen that way until the schedule next
-switches it (with no schedule, until you end it). The switch shows the screen as the frame
-reports it; right after you change it, it shows the new state until the frame applies it, a few
-seconds later. A touch still wakes a screen held off for 5 minutes, and the switch then shows
-it on. The `held` and `held_until` attributes tell whether a hold is in place.
+**The screen switch.** Turning it on or off keeps the screen that way until the schedule next
+switches it. It doesn't change *Follow schedule*: while the frame isn't following the schedule,
+the screen stays as you set it until you change it again or turn *Follow schedule* back on. The
+switch shows the screen as the frame reports it; right after you change it, it shows the new
+state until the frame applies it, a few seconds later. A touch still wakes a screen set off for
+5 minutes, and the switch then shows it on. The `held` attribute is true while the screen is set
+by you, and `held_until` says until when, if there's an end time.
 
-**Brightness.** reframe either sets the brightness or leaves it to the frame (its own setting,
-automatic if it has that). *Fixed brightness* shows which. While it's off, *Screen brightness*
-shows the frame's own brightness as it last reported it; moving the slider sets a brightness and
-turns *Fixed brightness* on. Turning *Fixed brightness* on keeps the brightness the frame has.
+**Follow schedule.** Turning it off leaves the screen as it is and stops the night schedule and
+the room's light from switching it. Turning it on again lets them decide at once, and ends
+anything set with the Screen switch.
+
+**Brightness.** With *Automatic brightness* on, the frame sets its brightness from the room's
+light, and *Screen brightness* shows the brightness it last reported. Moving the slider fixes
+the brightness and turns *Automatic brightness* off. Turning *Automatic brightness* off fixes the
+brightness the frame has now (50 % if it hasn't reported one).
 
 **Server defaults.** A frame either follows the server's default for a setting or has its own.
 Changing a setting here gives the frame its own value; choosing the server's default value makes
@@ -134,7 +140,7 @@ night, or 23:00 to 07:00.
 
 ### Action: `reframe.hold_screen`
 
-For holds with an end, target a frame's **Screen** switch:
+To set the screen on or off until a time or for a while, target a frame's **Screen** switch:
 
 ```yaml
 action: reframe.hold_screen

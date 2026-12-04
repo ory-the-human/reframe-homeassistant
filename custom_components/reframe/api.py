@@ -154,9 +154,9 @@ class ReframeClient:
         """PUT /frames/<id>/screen."""
         return await self._json("PUT", f"/frames/{frame_id}/screen", {"on": on, "until": until})
 
-    async def release_screen(self, frame_id: str) -> dict[str, Any]:
-        """DELETE /frames/<id>/screen: back to the schedule."""
-        return await self._json("DELETE", f"/frames/{frame_id}/screen")
+    async def follow_schedule(self, frame_id: str, follow: bool) -> dict[str, Any]:
+        """PUT /frames/<id>/screen/schedule: follow the schedule (ending any hold) or not."""
+        return await self._json("PUT", f"/frames/{frame_id}/screen/schedule", {"follow": follow})
 
     async def set_frame_albums(self, frame_id: str, album_ids: list[str] | None) -> dict[str, Any]:
         """PUT /frames/<id>/albums: exactly these albums, or every album for None."""

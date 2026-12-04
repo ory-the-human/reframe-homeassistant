@@ -189,14 +189,12 @@
       "photos": {
         "name": "Photos"
       },
-      "screen_reason": {
-        "name": "Screen reason",
-        "state": {
-          "schedule": "Off hours",
-          "dark": "Dark room",
-          "touch": "Woken by a touch",
-          "hold": "Set by you",
-          "on": "On hours"
+      "screen_status": {
+        "name": "Screen status",
+        "state_attributes": {
+          "reason": {
+            "name": "Reason"
+          }
         }
       },
       "last_seen": {
@@ -224,8 +222,8 @@
           }
         }
       },
-      "fixed_brightness": {
-        "name": "Fixed brightness"
+      "automatic_brightness": {
+        "name": "Automatic brightness"
       },
       "display_shuffle": {
         "name": "Shuffle",
@@ -312,7 +310,7 @@
       "message": "Can't reach reframe: {error}"
     },
     "until_passed": {
-      "message": "The end of the hold has already passed."
+      "message": "That end time has already passed."
     },
     "same_times": {
       "message": "The screen can't turn off and on at the same time."
@@ -321,19 +319,19 @@
   "services": {
     "hold_screen": {
       "name": "Hold screen",
-      "description": "Holds a frame's screen on or off by hand, whatever the schedule and room light. A touch still wakes a screen held off for 5 minutes.",
+      "description": "Sets a frame's screen on or off, whatever the schedule and room light, until a time, for a while, or until the schedule next switches. A touch still wakes a screen set off for 5 minutes.",
       "fields": {
         "on": {
           "name": "On",
-          "description": "Hold the screen on (true) or off (false)."
+          "description": "Set the screen on (true) or off (false)."
         },
         "until": {
           "name": "Until",
-          "description": "When the hold ends. Leave out both this and duration to hold until the schedule next switches the screen."
+          "description": "When the setting ends. Leave out both this and duration to keep it until the schedule next switches the screen (while the frame isn't following the schedule, until it does again)."
         },
         "duration": {
           "name": "Duration",
-          "description": "How long the hold lasts, instead of an end time."
+          "description": "How long the setting lasts, instead of an end time."
         }
       }
     }

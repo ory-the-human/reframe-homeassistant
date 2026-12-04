@@ -7,12 +7,13 @@ from http import HTTPStatus
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 
+from custom_components.reframe.const import DOMAIN
 from homeassistant.components.update import UpdateEntityFeature
 from homeassistant.const import ATTR_ENTITY_PICTURE, ATTR_SUPPORTED_FEATURES
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
-from .conftest import JPEG, PNG
+from .conftest import JPEG, PNG, FakeReframe
 
 # The slideshow settings, for browser and kiosk frames.
 SLIDESHOW = (
@@ -58,7 +59,7 @@ async def test_kiosk_frame_entities(
         "image.kitchen_now_showing",
         "image.kitchen_last_screenshot",
         "switch.kitchen_screen",
-        "switch.kitchen_fixed_brightness",
+        "switch.kitchen_automatic_brightness",
         "number.kitchen_screen_brightness",
         "select.kitchen_album",
         "button.kitchen_take_screenshot",
@@ -67,7 +68,7 @@ async def test_kiosk_frame_entities(
         "binary_sensor.kitchen_online",
         "sensor.kitchen_status",
         "sensor.kitchen_photos",
-        "sensor.kitchen_screen_reason",
+        "sensor.kitchen_screen_status",
         "sensor.kitchen_illuminance",
         "sensor.kitchen_last_seen",
         "sensor.kitchen_address",
@@ -86,11 +87,14 @@ async def test_kiosk_frame_entities(
     assert screen.attributes["held"] is False
 
     assert hass.states.get("number.kitchen_screen_brightness").state == "60"
-    assert hass.states.get("switch.kitchen_fixed_brightness").state == "on"
+    assert hass.states.get("switch.kitchen_automatic_brightness").state == "off"
+    assert hass.states.get("switch.kitchen_follow_schedule").state == "on"
     assert hass.states.get("binary_sensor.kitchen_online").state == "on"
     assert hass.states.get("sensor.kitchen_illuminance").state == "120.0"
     assert hass.states.get("sensor.kitchen_cpu_temperature").state == "48.0"
-    assert hass.states.get("sensor.kitchen_screen_reason").state == "on"
+    status = hass.states.get("sensor.kitchen_screen_status")
+    assert status.state == "On until 23:00"
+    assert status.attributes["reason"] == "on"
     assert hass.states.get("sensor.kitchen_address").state == "192.168.1.50"
     assert hass.states.get("sensor.kitchen_last_seen").state == "2025-12-02T18:28:20+00:00"
 
@@ -111,7 +115,7 @@ async def test_older_kiosk_frame_entities(
         "binary_sensor.hallway_online",
         "sensor.hallway_status",
         "sensor.hallway_photos",
-        "sensor.hallway_screen_reason",
+        "sensor.hallway_screen_status",
         "sensor.hallway_last_seen",
         "sensor.hallway_address",
         "sensor.hallway_cpu_temperature",
@@ -119,6 +123,48 @@ async def test_older_kiosk_frame_entities(
     assert hass.states.get("binary_sensor.hallway_online").state == "off"
     assert hass.states.get("select.hallway_album").state == "every_album"
     assert hass.states.get("sensor.hallway_status").state == "warn"
+    assert hass.states.get("sensor.hallway_screen_status").state == "Off for the night until 07:00"
+
+
+async def test_screen_switches_need_the_fields(
+    hass: HomeAssistant,
+    entity_registry: er.EntityRegistry,
+    reframe: FakeReframe,
+    config_entry: MockConfigEntry,
+) -> None:
+    """Follow schedule and Automatic brightness come only with a server that reports them."""
+    for key in ("follow_schedule", "brightness_auto"):
+        del reframe.frame("f-3a9c01")["screen"][key]
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    ids = _ids(entity_registry, config_entry, "f-3a9c01")
+    assert "switch.kitchen_screen" in ids
+    assert "number.kitchen_screen_brightness" in ids
+    assert "switch.kitchen_follow_schedule" not in ids
+    assert "switch.kitchen_automatic_brightness" not in ids
+
+
+async def test_replaced_entities_removed(
+    hass: HomeAssistant,
+    entity_registry: er.EntityRegistry,
+    reframe: FakeReframe,
+    config_entry: MockConfigEntry,
+) -> None:
+    """Fixed brightness and Screen reason, from before, leave the registry on setup."""
+    config_entry.add_to_hass(hass)
+    for domain, key in (("switch", "fixed_brightness"), ("sensor", "screen_reason")):
+        entity_registry.async_get_or_create(
+            domain, DOMAIN, f"f-3a9c01_{key}", config_entry=config_entry, suggested_object_id=f"kitchen_{key}"
+        )
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert entity_registry.async_get("switch.kitchen_fixed_brightness") is None
+    assert entity_registry.async_get("sensor.kitchen_screen_reason") is None
+    assert entity_registry.async_get_entity_id("switch", DOMAIN, "f-3a9c01_automatic_brightness")
+    assert entity_registry.async_get_entity_id("sensor", DOMAIN, "f-3a9c01_screen_status")
 
 
 async def test_browser_frame_entities(

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from homeassistant.const import CONF_TOKEN, CONF_URL, Platform
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import config_validation as cv, device_registry as dr
+from homeassistant.helpers import config_validation as cv, device_registry as dr, entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
@@ -27,6 +27,9 @@ PLATFORMS = [
     Platform.UPDATE,
 ]
 
+# Entities replaced by others, by the end of their unique ids.
+REPLACED: dict[str, str] = {Platform.SWITCH: "_fixed_brightness", Platform.SENSOR: "_screen_reason"}
+
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
@@ -48,6 +51,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ReframeConfigEntry) -> b
     # The server's device first: each frame's device names it as its via device.
     dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, **server_device_info(coordinator))
     _async_follow_frames(hass, entry, coordinator)
+    _async_remove_replaced(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
@@ -55,6 +59,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ReframeConfigEntry) -> b
 async def async_unload_entry(hass: HomeAssistant, entry: ReframeConfigEntry) -> bool:
     """Disconnect from the server."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+@callback
+def _async_remove_replaced(hass: HomeAssistant, entry: ReframeConfigEntry) -> None:
+    """Drop entities that newer ones replaced, so they don't linger unavailable."""
+    registry = er.async_get(hass)
+    for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
+        suffix = REPLACED.get(entity.domain)
+        if suffix and entity.unique_id.endswith(suffix):
+            registry.async_remove(entity.entity_id)
 
 
 @callback

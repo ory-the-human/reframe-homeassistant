@@ -143,6 +143,8 @@ class FakeReframe:
                     )
                 frame["slideshow"]["paused"] = data["action"] == "pause"
                 return self._reply(method, url, 202, {})
+            if action == "screen" and parts[3:] == ["schedule"]:
+                return self._follow_schedule(method, url, frame, data)
             if action == "screen":
                 if method.upper() == "PUT":
                     frame["screen"]["hold"] = {"id": "h-new", "on": data["on"], "until": data.get("until")}
@@ -158,6 +160,24 @@ class FakeReframe:
                     return self._reply(method, url, 400, {"error": {"code": "invalid", "message": error}})
                 return self._reply(method, url, body=frame)
         return self._reply(method, url, 202, {"started": True})
+
+    def _follow_schedule(
+        self, method: str, url: Any, frame: dict[str, Any], data: Any
+    ) -> AiohttpClientMockResponse:
+        if not isinstance(data, dict) or not isinstance(data.get("follow"), bool):
+            return self._reply(method, url, 400, {"error": {"code": "invalid", "message": "Give follow."}})
+        if not frame["screen"].get("hand_control"):
+            return self._reply(
+                method,
+                url,
+                409,
+                {"error": {"code": "agent_too_old", "message": "The frame's agent is too old."}},
+            )
+        frame["screen"]["follow_schedule"] = data["follow"]
+        if data["follow"]:
+            # Following the schedule again ends any hold.
+            frame["screen"].update(hold=None, hold_pending=False)
+        return self._reply(method, url, body=frame)
 
     def _settings(self, frame: dict[str, Any], changes: dict[str, Any]) -> str | None:
         """Apply setting changes as reframe does, or say why they're refused."""
@@ -188,6 +208,8 @@ class FakeReframe:
             else:
                 own.discard(key)
         frame["own_settings"] = sorted(own)
+        if "screen_brightness" in values and frame.get("screen"):
+            frame["screen"]["brightness_auto"] = not values["screen_brightness"]
         return None
 
     def _albums(self, frame: dict[str, Any], data: dict[str, Any]) -> None:

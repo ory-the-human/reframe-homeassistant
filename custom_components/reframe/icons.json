@@ -62,7 +62,7 @@
       "photos": {
         "default": "mdi:image-multiple"
       },
-      "screen_reason": {
+      "screen_status": {
         "default": "mdi:monitor-eye"
       },
       "address": {
@@ -79,10 +79,10 @@
           "off": "mdi:monitor-off"
         }
       },
-      "fixed_brightness": {
+      "automatic_brightness": {
         "default": "mdi:brightness-auto",
         "state": {
-          "on": "mdi:brightness-7"
+          "off": "mdi:brightness-7"
         }
       },
       "display_shuffle": {

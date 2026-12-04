@@ -95,18 +95,31 @@ async def test_screen_switch(
 async def test_follow_schedule(
     hass: HomeAssistant, reframe: FakeReframe, setup_integration: MockConfigEntry
 ) -> None:
-    """Off keeps the screen as it is; setting the screen turns it off; on goes back to the schedule."""
+    """Follow schedule is its own setting: off and on go to /screen/schedule; on ends a hold."""
     assert hass.states.get("switch.kitchen_follow_schedule").state == "on"
     await _call(hass, SWITCH_DOMAIN, SERVICE_TURN_OFF, "switch.kitchen_follow_schedule")
-    assert reframe.calls("PUT", f"/frames/{KITCHEN}/screen") == [{"on": True, "until": None}]
+    assert reframe.calls("PUT", f"/frames/{KITCHEN}/screen/schedule") == [{"follow": False}]
+    assert reframe.calls("PUT", f"/frames/{KITCHEN}/screen") == []
     assert hass.states.get("switch.kitchen_follow_schedule").state == "off"
 
-    await _call(hass, SWITCH_DOMAIN, SERVICE_TURN_ON, "switch.kitchen_follow_schedule")
-    assert len(reframe.calls("DELETE", f"/frames/{KITCHEN}/screen")) == 1
-    assert hass.states.get("switch.kitchen_follow_schedule").state == "on"
-
+    # Setting the screen leaves following as it is.
     await _call(hass, SWITCH_DOMAIN, SERVICE_TURN_OFF, "switch.kitchen_screen")
     assert hass.states.get("switch.kitchen_follow_schedule").state == "off"
+    assert hass.states.get("switch.kitchen_screen").attributes["held"] is True
+
+    await _call(hass, SWITCH_DOMAIN, SERVICE_TURN_ON, "switch.kitchen_follow_schedule")
+    assert reframe.calls("PUT", f"/frames/{KITCHEN}/screen/schedule")[-1] == {"follow": True}
+    assert hass.states.get("switch.kitchen_follow_schedule").state == "on"
+    assert hass.states.get("switch.kitchen_screen").attributes["held"] is False
+
+
+async def test_screen_switch_keeps_following(
+    hass: HomeAssistant, reframe: FakeReframe, setup_integration: MockConfigEntry
+) -> None:
+    """Turning the screen off while following the schedule doesn't stop following it."""
+    await _call(hass, SWITCH_DOMAIN, SERVICE_TURN_OFF, "switch.kitchen_screen")
+    assert hass.states.get("switch.kitchen_follow_schedule").state == "on"
+    assert reframe.calls("PUT", f"/frames/{KITCHEN}/screen/schedule") == []
 
 
 async def test_hold_screen_action(
@@ -140,19 +153,38 @@ async def test_hold_screen_action(
 async def test_brightness(
     hass: HomeAssistant, reframe: FakeReframe, setup_integration: MockConfigEntry
 ) -> None:
-    """The number sets the brightness; the switch hands it back to the frame."""
+    """Automatic brightness on clears the setting; off fixes what the frame has; the slider fixes it."""
+    await _call(hass, SWITCH_DOMAIN, SERVICE_TURN_ON, "switch.kitchen_automatic_brightness")
+    assert reframe.calls("PATCH", f"/frames/{KITCHEN}")[-1] == {"settings": {"screen_brightness": None}}
+    assert hass.states.get("switch.kitchen_automatic_brightness").state == "on"
+    # The brightness the frame last reported.
+    reframe.frame(KITCHEN)["screen"]["brightness"] = 42
+    reframe.changed()
+    await setup_integration.runtime_data.async_refresh()
+    assert hass.states.get("number.kitchen_screen_brightness").state == "42"
+
+    await _call(hass, SWITCH_DOMAIN, SERVICE_TURN_OFF, "switch.kitchen_automatic_brightness")
+    assert reframe.calls("PATCH", f"/frames/{KITCHEN}")[-1] == {"settings": {"screen_brightness": 42}}
+    assert hass.states.get("switch.kitchen_automatic_brightness").state == "off"
+
+    await _call(hass, SWITCH_DOMAIN, SERVICE_TURN_ON, "switch.kitchen_automatic_brightness")
     await _call(hass, NUMBER_DOMAIN, SERVICE_SET_VALUE, "number.kitchen_screen_brightness", value=30)
     assert reframe.calls("PATCH", f"/frames/{KITCHEN}")[-1] == {"settings": {"screen_brightness": 30}}
     assert hass.states.get("number.kitchen_screen_brightness").state == "30"
+    assert hass.states.get("switch.kitchen_automatic_brightness").state == "off"
 
-    await _call(hass, SWITCH_DOMAIN, SERVICE_TURN_OFF, "switch.kitchen_fixed_brightness")
-    assert reframe.calls("PATCH", f"/frames/{KITCHEN}")[-1] == {"settings": {"screen_brightness": None}}
-    assert hass.states.get("switch.kitchen_fixed_brightness").state == "off"
-    # Now the frame's own brightness as it reports it: 153 of 255.
-    assert hass.states.get("number.kitchen_screen_brightness").state == "60"
 
-    await _call(hass, SWITCH_DOMAIN, SERVICE_TURN_ON, "switch.kitchen_fixed_brightness")
-    assert reframe.calls("PATCH", f"/frames/{KITCHEN}")[-1] == {"settings": {"screen_brightness": 60}}
+async def test_fix_unknown_brightness(
+    hass: HomeAssistant, reframe: FakeReframe, setup_integration: MockConfigEntry
+) -> None:
+    """With no reported brightness, turning automatic off fixes it at 50 %."""
+    await _call(hass, SWITCH_DOMAIN, SERVICE_TURN_ON, "switch.kitchen_automatic_brightness")
+    reframe.frame(KITCHEN)["screen"]["brightness"] = None
+    reframe.changed()
+    await setup_integration.runtime_data.async_refresh()
+
+    await _call(hass, SWITCH_DOMAIN, SERVICE_TURN_OFF, "switch.kitchen_automatic_brightness")
+    assert reframe.calls("PATCH", f"/frames/{KITCHEN}")[-1] == {"settings": {"screen_brightness": 50}}
 
 
 async def test_select_album(

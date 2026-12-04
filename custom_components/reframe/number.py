@@ -100,7 +100,7 @@ async def async_setup_entry(
 
 
 class BrightnessNumber(ReframeFrameEntity, NumberEntity):
-    """The brightness reframe sets; while it sets none, the frame's own as last reported."""
+    """The fixed brightness; while automatic, the brightness the frame last reported."""
 
     @property
     @override
