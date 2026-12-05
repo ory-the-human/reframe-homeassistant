@@ -500,7 +500,11 @@ class ReframeFrameCardEditor extends BaseElement {
     if (!server) return;
     try {
       const albums = await this._hass.callWS({ type: "reframe/albums", entry_id: server });
-      if (server === this._server) this._albums = albums;
+      if (server === this._server) {
+        this._albums = albums;
+        // A new frame usually shows one album; "Every album" stays a choice.
+        if (albums.length) this._album = albums[0].id;
+      }
     } catch (_err) {
       // Every album, then.
     }
