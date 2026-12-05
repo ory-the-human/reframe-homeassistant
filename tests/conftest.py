@@ -218,7 +218,12 @@ class FakeReframe:
             "own_settings": [],
             "status": {"state": "off", "text": "Not on screen"},
             "viewers": {"count": 0, "last_seen": None},
-            "slideshow": {"control": False, "paused": False, "showing": None},
+            "slideshow": {
+                "control": True,
+                "paused": False,
+                "showing": None,
+                "timeline": {"start": 1764700000.0, "paused_at": None},
+            },
         }
         self.next_frame += 1
         self.frames.append(frame)
@@ -255,6 +260,13 @@ class FakeReframe:
                         {"error": {"code": "no_control", "message": "The frame can't do this."}},
                     )
                 frame["slideshow"]["paused"] = data["action"] == "pause"
+                if timeline := frame["slideshow"].get("timeline"):
+                    # Enough like reframe's: a pause holds, next and previous move the start.
+                    shift = {"next": -10.0, "previous": 10.0}.get(data["action"], 0.0)
+                    frame["slideshow"]["timeline"] = {
+                        "start": timeline["start"] + shift,
+                        "paused_at": 1764700100.0 if data["action"] == "pause" else None,
+                    }
                 return self._reply(method, url, 202, {})
             if action == "screen" and parts[3:] == ["schedule"]:
                 return self._follow_schedule(method, url, frame, data)
