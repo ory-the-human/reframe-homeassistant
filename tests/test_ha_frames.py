@@ -414,3 +414,68 @@ async def test_add_frame_action_refused(
             {"config_entry_id": setup_integration.entry_id, "name": "Hall"},
             blocking=True,
         )
+
+
+async def test_ws_slideshow_and_subscribe(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    reframe: FakeReframe,
+    setup_integration: MockConfigEntry,
+) -> None:
+    """A card's next goes to reframe, and every subscribed card hears that the timeline moved."""
+    ws = await hass_ws_client(hass)
+    frame = {"entry_id": setup_integration.entry_id, "frame_id": LIVING_ROOM}
+    await ws.send_json_auto_id({"type": "reframe/subscribe_frame", **frame})
+    subscribed = await ws.receive_json()
+    assert subscribed["success"], subscribed
+
+    await ws.send_json_auto_id({"type": "reframe/slideshow", **frame, "action": "next"})
+    replies = [await ws.receive_json(), await ws.receive_json()]
+    event = next(r for r in replies if r["type"] == "event")
+    result = next(r for r in replies if r["type"] == "result")
+    assert result["success"], result
+    assert event["id"] == subscribed["id"]
+    assert event["event"] == {"changed": True}
+    assert reframe.calls("POST", f"/frames/{LIVING_ROOM}/slideshow") == [{"action": "next"}]
+
+    # A refresh with nothing new for the frame says nothing.
+    await setup_integration.runtime_data.async_refresh()
+    await ws.send_json_auto_id({"type": "reframe/frames"})
+    assert (await ws.receive_json())["type"] == "result"
+
+    await ws.send_json_auto_id({"type": "unsubscribe_events", "subscription": subscribed["id"]})
+    assert (await ws.receive_json())["success"]
+
+
+async def test_ws_slideshow_refused(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    reframe: FakeReframe,
+    setup_integration: MockConfigEntry,
+) -> None:
+    """Only Home Assistant frames of a loaded server, and only the four actions."""
+    ws = await hass_ws_client(hass)
+    for msg in (
+        {
+            "type": "reframe/slideshow",
+            "entry_id": setup_integration.entry_id,
+            "frame_id": OFFICE,
+            "action": "next",
+        },
+        {"type": "reframe/slideshow", "entry_id": "nope", "frame_id": LIVING_ROOM, "action": "next"},
+        {"type": "reframe/subscribe_frame", "entry_id": setup_integration.entry_id, "frame_id": "f-gone00"},
+    ):
+        await ws.send_json_auto_id(msg)
+        reply = await ws.receive_json()
+        assert not reply["success"]
+        assert reply["error"]["code"] == "not_found"
+    await ws.send_json_auto_id(
+        {
+            "type": "reframe/slideshow",
+            "entry_id": setup_integration.entry_id,
+            "frame_id": LIVING_ROOM,
+            "action": "stop",
+        }
+    )
+    assert (await ws.receive_json())["error"]["code"] == "invalid_format"
+    assert reframe.calls("POST", f"/frames/{LIVING_ROOM}/slideshow") == []

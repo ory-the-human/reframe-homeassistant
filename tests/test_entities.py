@@ -194,6 +194,7 @@ async def test_ha_frame_entities(
         "sensor.living_room_photos",
         "sensor.living_room_showing",
         "image.living_room_now_showing",
+        "media_player.living_room",
     } | _settings("living_room", SLIDESHOW)
     showing = hass.states.get("sensor.living_room_showing")
     assert showing.state == "2"
@@ -203,6 +204,7 @@ async def test_ha_frame_entities(
     assert status.state == "ok"
     assert status.attributes["text"] == "Showing on 2 screens"
     assert hass.states.get("select.living_room_album").state == "every_album"
+    assert hass.states.get("media_player.living_room").state == "playing"
 
 
 async def test_ha_frame_not_on_screen(
@@ -213,7 +215,12 @@ async def test_ha_frame_not_on_screen(
     frame.update(
         viewers={"count": 0, "last_seen": None},
         status={"state": "off", "text": "Not on screen"},
-        slideshow={"control": False, "paused": False, "showing": None},
+        slideshow={
+            "control": True,
+            "paused": False,
+            "showing": None,
+            "timeline": {"start": 0.0, "paused_at": None},
+        },
     )
     config_entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(config_entry.entry_id)
@@ -224,6 +231,8 @@ async def test_ha_frame_not_on_screen(
     assert showing.attributes["last_seen"] is None
     assert hass.states.get("sensor.living_room_status").state == "off"
     assert hass.states.get("image.living_room_now_showing").state == "unknown"
+    # Nobody's looking: idle, not playing.
+    assert hass.states.get("media_player.living_room").state == "idle"
 
 
 async def test_server_entities(
