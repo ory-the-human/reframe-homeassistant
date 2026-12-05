@@ -19,10 +19,18 @@ function setUp({ playlist = emptyPlaylist, engineFails = 0 } = {}) {
   const imports = [];
   let signatures = 0;
   let failures = engineFails;
+  const pushed = { subscriptions: [], unsubscribed: 0 };
   const hass = {
+    connection: {
+      subscribeMessage: async (callback, msg) => {
+        pushed.subscriptions.push({ callback, msg });
+        return () => pushed.unsubscribed++;
+      },
+    },
     hassUrl: (path) => `http://ha.local${path}`,
     callWS: async (msg) => {
       ws.push(msg);
+      if (msg.type === "reframe/slideshow") return null;
       assert.equal(msg.type, "auth/sign_path");
       // Home Assistant gives the path back decoded.
       return { path: `${decodeURIComponent(msg.path)}?authSig=s${++signatures}` };
@@ -34,11 +42,19 @@ function setUp({ playlist = emptyPlaylist, engineFails = 0 } = {}) {
       return new Response(null, { status: 204 });
     },
   };
-  const engine = { started: [], stopped: 0 };
+  const engine = { started: [], stopped: 0, sleeps: [], refreshes: 0 };
   const module = {
     start(root, options) {
       engine.started.push({ root, options });
-      return { stop: () => engine.stopped++, next() {}, previous() {}, pause() {} };
+      const handle = {
+        stop: () => engine.stopped++,
+        next() {},
+        previous() {},
+        pause() {},
+        sleep: (off) => engine.sleeps.push(off),
+        refresh: () => engine.refreshes++,
+      };
+      return handle;
     },
   };
   const importModule = async (url) => {
@@ -59,7 +75,7 @@ function setUp({ playlist = emptyPlaylist, engineFails = 0 } = {}) {
     hass, entryId, frameId: "f-1", root, importModule, doc, storage, onMessage: (m) => messages.push(m),
   });
   const checkIns = () => fetches.filter((f) => f.path.endsWith("/viewers")).map((f) => JSON.parse(f.init.body));
-  return { session, hass, entryId, ws, fetches, imports, engine, doc, root, messages, storage, checkIns };
+  return { session, hass, entryId, ws, fetches, imports, engine, doc, root, messages, storage, checkIns, pushed };
 }
 
 beforeEach(() => mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000_000 }));
@@ -223,4 +239,38 @@ test("aspect ratios", () => {
   assert.equal(parseRatio("1.25"), 1.25);
   assert.equal(parseRatio("wide"), null);
   assert.equal(parseRatio("1:0"), null);
+});
+
+test("swipes go through Home Assistant, pushes refresh, and a hidden card sleeps", async () => {
+  const t = setUp();
+  await t.session.start();
+  await flush();
+  const { control } = t.engine.started[0].options;
+  await control("next");
+  assert.deepEqual(t.ws.at(-1), { type: "reframe/slideshow", entry_id: t.entryId, frame_id: "f-1", action: "next" });
+
+  assert.equal(t.pushed.subscriptions.length, 1);
+  const sub = t.pushed.subscriptions[0];
+  assert.deepEqual(sub.msg, { type: "reframe/subscribe_frame", entry_id: t.entryId, frame_id: "f-1" });
+  sub.callback({ changed: true });
+  assert.equal(t.engine.refreshes, 1);
+
+  t.doc.visibilityState = "hidden";
+  t.doc.dispatchEvent(new Event("visibilitychange"));
+  t.doc.visibilityState = "visible";
+  t.doc.dispatchEvent(new Event("visibilitychange"));
+  assert.deepEqual(t.engine.sleeps, [true, false]);
+
+  t.session.stop();
+  await flush();
+  assert.equal(t.pushed.unsubscribed, 1);
+  sub.callback({ changed: true });
+  assert.equal(t.engine.refreshes, 1);
+});
+
+test("a card that starts hidden starts asleep", async () => {
+  const t = setUp();
+  t.doc.visibilityState = "hidden";
+  await t.session.start();
+  assert.deepEqual(t.engine.sleeps, [true]);
 });
