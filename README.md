@@ -93,6 +93,7 @@ It gets the album select, the slideshow settings above, *Status* and *Photos*, a
 
 | Entity | What it is |
 |---|---|
+| *Frame name* (media player) | The slideshow on every card showing the frame: play, pause, next, previous. Playing, paused, or idle when no card shows it. |
 | Showing (sensor) | On how many screens a card shows the frame now; `last_seen` attribute, the last check-in from a card. 0 when no card has shown it for 3 minutes. |
 | Now showing (image) | The photo the most recently checked-in card shows (a still for a video). |
 
@@ -128,6 +129,12 @@ panel view or a section with a set height. While the card is
 on screen it checks in with reframe every minute and when the photo changes, so the frame's
 *Showing* sensor counts it; a browser tab in the background doesn't count. If the frame is
 removed from reframe or reframe can't be reached, the card says so and keeps trying.
+
+Every card showing a frame shows the same photo at the same time: reframe keeps a timeline for
+the frame, and each card follows it by the clock. Pausing or moving the slideshow, from the
+frame's media player, from reframe, or by swiping left or right on any card, moves every card
+at once. A card on a hidden tab or dashboard stops, and picks up where the timeline is when it's
+back. Needs reframe 0.2.0.
 
 ### Kiosk frames
 

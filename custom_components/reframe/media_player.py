@@ -1,4 +1,5 @@
-"""A frame's slideshow as a media player (kiosk frames whose agent takes slideshow control)."""
+"""A frame's slideshow as a media player (kiosk frames whose agent takes slideshow control, and Home
+Assistant frames, whose cards all follow the server's timeline)."""
 
 from __future__ import annotations
 
@@ -19,7 +20,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .api import ReframeError
 from .const import LOGGER
 from .coordinator import ReframeConfigEntry, ReframeCoordinator
-from .entity import Frame, ReframeFrameEntity, async_add_frame_entities, slideshow_control
+from .entity import Frame, ReframeFrameEntity, async_add_frame_entities, is_ha, slideshow_control
 from .image import showing, showing_path
 
 PARALLEL_UPDATES = 1
@@ -70,6 +71,9 @@ class SlideshowPlayer(ReframeFrameEntity, MediaPlayerEntity):
             return MediaPlayerState.OFF
         if self._slideshow.get("paused"):
             return MediaPlayerState.PAUSED
+        if is_ha(self.frame) and not (self.frame.get("viewers") or {}).get("count"):
+            # A Home Assistant frame plays only on dashboards, and none is showing it.
+            return MediaPlayerState.IDLE
         return MediaPlayerState.PLAYING
 
     @property

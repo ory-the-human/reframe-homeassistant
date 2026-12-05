@@ -152,8 +152,32 @@ export class FrameSession {
       playlist: () => this.playlist(),
       mediaUrl: (item) => signPath(this.hass, framePath(this.entryId, this.frameId, "media/" + encodeURIComponent(item.name))),
       onShowing: (showing) => this.showingChanged(showing),
+      // Swipes move the frame's timeline, for every dashboard showing it.
+      control: (action) =>
+        this.hass.callWS({ type: "reframe/slideshow", entry_id: this.entryId, frame_id: this.frameId, action }),
     });
+    if (this.hidden()) this.engine.sleep(true);
     this.scheduleCheckIn(CHECK_IN_MS);
+    this.subscribe();
+  }
+
+  // Hear at once when the frame's timeline, settings or albums change (a pause from Home Assistant,
+  // a swipe on another dashboard), instead of at the engine's next look.
+  async subscribe() {
+    const connection = this.hass.connection;
+    if (!connection || typeof connection.subscribeMessage !== "function") return;
+    try {
+      const unsubscribe = await connection.subscribeMessage(
+        () => {
+          if (this.engine) this.engine.refresh();
+        },
+        { type: "reframe/subscribe_frame", entry_id: this.entryId, frame_id: this.frameId },
+      );
+      if (this.running) this.unsubscribe = unsubscribe;
+      else unsubscribe();
+    } catch (err) {
+      console.debug("reframe: no updates pushed for this frame", err);
+    }
   }
 
   // An import doesn't say why it failed; ask the view.
@@ -174,6 +198,12 @@ export class FrameSession {
     this.doc.removeEventListener("visibilitychange", this.onVisibility);
     for (const timer of Object.values(this.timers)) clearTimeout(timer);
     this.timers = {};
+    if (this.unsubscribe) {
+      Promise.resolve()
+        .then(this.unsubscribe)
+        .catch(() => {});
+      this.unsubscribe = null;
+    }
     if (this.engine) {
       try {
         this.engine.stop();
@@ -230,6 +260,8 @@ export class FrameSession {
 
   visibilityChanged() {
     if (!this.running || !this.engine) return;
+    // Hidden, the slideshow stops; back, it goes to where the frame's timeline is now.
+    this.engine.sleep(this.hidden());
     if (this.hidden()) {
       clearTimeout(this.timers.checkIn);
       clearTimeout(this.timers.showing);
@@ -666,7 +698,7 @@ class ReframeFrameCardEditor extends BaseElement {
     parts.push(
       el("div", {
         className: "hint",
-        text: "Only Home Assistant frames are listed. The frame's albums and slideshow settings are on its device, or in reframe.",
+        text: "Only Home Assistant frames are listed. Every dashboard showing a frame shows the same photo at the same time. The frame's albums and slideshow settings are on its device, or in reframe.",
       }),
     );
     this.shadowRoot.replaceChildren(...parts);
