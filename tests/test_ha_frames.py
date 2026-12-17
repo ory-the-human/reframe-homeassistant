@@ -10,12 +10,13 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.typing import ClientSessionGenerator, WebSocketGenerator
 
 from custom_components.reframe.const import DOMAIN
+from homeassistant.auth.models import User
 from homeassistant.components.http.auth import async_sign_path
-from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.core import Context, HomeAssistant
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError, Unauthorized
 from homeassistant.helpers import device_registry as dr
 
-from .conftest import ENGINE_JS, JPEG, PLAYLIST, VIDEO, FakeReframe
+from .conftest import JPEG, PLAYLIST, VIDEO, FakeReframe
 
 LIVING_ROOM = "f-4a4a4a"
 OFFICE = "f-c0ffee"
@@ -178,31 +179,20 @@ async def test_viewers_refused(
     assert LIVING_ROOM not in reframe.viewers
 
 
-async def test_engine(
-    hass: HomeAssistant,
-    hass_client: ClientSessionGenerator,
-    reframe: FakeReframe,
-    setup_integration: MockConfigEntry,
+async def test_playlist_server_too_old(
+    hass_client: ClientSessionGenerator, reframe: FakeReframe, setup_integration: MockConfigEntry
 ) -> None:
-    """The engine module comes from reframe once per server version."""
-    client = await hass_client()
-    url = f"/api/reframe/{setup_integration.entry_id}/engine.js"
-    for _ in range(2):
-        resp = await client.get(url)
-        assert resp.status == HTTPStatus.OK
-        assert await resp.read() == ENGINE_JS
-        assert resp.content_type == "text/javascript"
-    assert len(reframe.headers("/static/slideshow-engine.js")) == 1
-
-    reframe.server["version"] = "0.2.0"
+    """A server older than the card's engine gets the card's update message, and reframe isn't asked."""
+    reframe.server["version"] = "0.1.9"
     reframe.changed()
     await setup_integration.runtime_data.async_refresh()
-    resp = await client.get(url)
-    assert resp.status == HTTPStatus.OK
-    assert len(reframe.headers("/static/slideshow-engine.js")) == 2
-
-    resp = await client.get("/api/reframe/nope/engine.js")
-    assert resp.status == HTTPStatus.NOT_FOUND
+    resp = await (await hass_client()).get(_frame_url(setup_integration, "playlist"))
+    assert resp.status == HTTPStatus.CONFLICT
+    assert (await resp.json())["error"] == {
+        "code": "server_too_old",
+        "message": "Update reframe to 0.2.0 or later to use this card.",
+    }
+    assert reframe.headers(f"/api/v1/frames/{LIVING_ROOM}/playlist") == []
 
 
 # Websocket commands
@@ -361,6 +351,7 @@ async def test_ws_add_frame_refused(
 
 async def test_add_frame_action(
     hass: HomeAssistant,
+    hass_admin_user: User,
     device_registry: dr.DeviceRegistry,
     reframe: FakeReframe,
     setup_integration: MockConfigEntry,
@@ -372,6 +363,7 @@ async def test_add_frame_action(
         {"config_entry_id": setup_integration.entry_id, "name": "Bedroom", "album": "Garden"},
         blocking=True,
         return_response=True,
+        context=Context(user_id=hass_admin_user.id),
     )
     assert result == {"frame_id": "f-new1"}
     assert reframe.calls("POST", "/frames") == [{"kind": "ha", "name": "Bedroom", "albums": ["local-2222"]}]
@@ -390,9 +382,17 @@ async def test_add_frame_action(
 
 
 async def test_add_frame_action_refused(
-    hass: HomeAssistant, reframe: FakeReframe, setup_integration: MockConfigEntry
+    hass: HomeAssistant, hass_read_only_user: User, reframe: FakeReframe, setup_integration: MockConfigEntry
 ) -> None:
-    """An unknown album or server is refused before reframe is asked; reframe's own refusal is an error."""
+    """A non-admin, an unknown album or server are refused before reframe is asked; reframe's own refusal is an error."""
+    with pytest.raises(Unauthorized):
+        await hass.services.async_call(
+            DOMAIN,
+            "add_frame",
+            {"config_entry_id": setup_integration.entry_id, "name": "Hall"},
+            blocking=True,
+            context=Context(user_id=hass_read_only_user.id),
+        )
     with pytest.raises(ServiceValidationError):
         await hass.services.async_call(
             DOMAIN,

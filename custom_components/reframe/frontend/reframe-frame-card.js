@@ -13,15 +13,13 @@ const CHECK_IN_MS = 60 * 1000;
 const SHOWING_MIN_MS = 10 * 1000;
 const RETRY_MS = 30 * 1000;
 
-const engines = new Map(); // entry id -> Promise of the engine module
+// Next to the card, with the card's cache-busting query.
+const ENGINE_URL = new URL("./slideshow-engine.js" + new URL(import.meta.url).search, import.meta.url).href;
+
 const signed = new Map(); // path -> {url: Promise<string>, until: ms}
 
 function hassUrl(hass, path) {
   return typeof hass.hassUrl === "function" ? hass.hassUrl(path) : path;
-}
-
-function enginePath(entryId) {
-  return `/api/reframe/${encodeURIComponent(entryId)}/engine.js`;
 }
 
 function framePath(entryId, frameId, what) {
@@ -51,24 +49,6 @@ export function signPath(hass, path) {
     }
   }
   return entry.url;
-}
-
-/** reframe's slideshow engine, imported once per server. */
-export function loadEngine(hass, entryId, importModule) {
-  let found = engines.get(entryId);
-  if (!found) {
-    found = sign(hass, enginePath(entryId))
-      .then((path) => importModule(hassUrl(hass, path)))
-      .then((module) => {
-        if (typeof module.start !== "function") throw new Error("Not a slideshow engine");
-        return module;
-      });
-    engines.set(entryId, found);
-    found.catch(() => {
-      if (engines.get(entryId) === found) engines.delete(entryId);
-    });
-  }
-  return found;
 }
 
 function sessionStore() {
@@ -139,10 +119,10 @@ export class FrameSession {
   async startEngine() {
     let module;
     try {
-      module = await loadEngine(this.hass, this.entryId, this.importModule);
+      module = await this.importModule(ENGINE_URL);
     } catch (_err) {
       if (!this.running) return;
-      this.onMessage(await this.engineProblem());
+      this.onMessage("Can't reach Home Assistant. Retrying…");
       this.timers.retry = setTimeout(() => this.startEngine(), RETRY_MS);
       return;
     }
@@ -177,18 +157,6 @@ export class FrameSession {
       else unsubscribe();
     } catch (err) {
       console.debug("reframe: no updates pushed for this frame", err);
-    }
-  }
-
-  // An import doesn't say why it failed; ask the view.
-  async engineProblem() {
-    try {
-      const response = await this.hass.fetchWithAuth(enginePath(this.entryId));
-      if (response.status === 404) return "This reframe server isn't set up in Home Assistant.";
-      if (response.ok) return "reframe's slideshow didn't load. Retrying…";
-      return problem(response.status);
-    } catch (_err) {
-      return "Can't reach Home Assistant. Retrying…";
     }
   }
 
@@ -232,7 +200,9 @@ export class FrameSession {
       return this.playlistData;
     }
     if (!response.ok) {
-      if (this.running) this.onMessage(problem(response.status));
+      const body = await response.json().catch(() => null);
+      const tooOld = body && body.error && body.error.code === "server_too_old";
+      if (this.running) this.onMessage(tooOld ? body.error.message : problem(response.status));
       throw new Error(`Playlist: ${response.status}`);
     }
     this.playlistData = await response.json();

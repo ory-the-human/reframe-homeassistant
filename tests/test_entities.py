@@ -259,7 +259,7 @@ async def test_server_entities(
 
     server = hass.states.get("update.reframe_server")
     assert server.state == "off"
-    assert server.attributes["installed_version"] == "0.1.9"
+    assert server.attributes["installed_version"] == "0.2.0"
     assert server.attributes[ATTR_SUPPORTED_FEATURES] == 0
 
 

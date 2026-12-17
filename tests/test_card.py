@@ -18,13 +18,13 @@ from homeassistant.core import HomeAssistant
 ROOT = Path(__file__).parent.parent
 CARD = ROOT / "custom_components/reframe/frontend/reframe-frame-card.js"
 VERSION = hashlib.sha256(
-    (ROOT / "custom_components/reframe/frontend/reframe-frame-card.js").read_bytes()
+    CARD.read_bytes() + (ROOT / "custom_components/reframe/frontend/slideshow-engine.js").read_bytes()
 ).hexdigest()[:12]
 NODE = shutil.which("node")
 
 
 async def test_card_registered(hass: HomeAssistant, setup_integration: MockConfigEntry) -> None:
-    """Every dashboard loads the card, cache-busted by the file's hash."""
+    """Every dashboard loads the card, cache-busted by the hash of the card and engine."""
     assert f"/reframe_static/reframe-frame-card.js?v={VERSION}" in hass.data[DATA_EXTRA_MODULE_URL].urls
 
 

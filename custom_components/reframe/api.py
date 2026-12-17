@@ -12,7 +12,6 @@ API = "/api/v1"
 TIMEOUT = aiohttp.ClientTimeout(total=15)
 # Videos can take a while to send; only waiting for the server counts.
 STREAM_TIMEOUT = aiohttp.ClientTimeout(total=None, sock_connect=15, sock_read=60)
-ENGINE = "/static/slideshow-engine.js"
 
 
 class ReframeError(Exception):
@@ -73,10 +72,9 @@ class ReframeClient:
         path: str,
         body: dict[str, Any] | None = None,
         headers: dict[str, str] | None = None,
-        api: bool = True,
     ) -> tuple[int, Any, dict[str, str]]:
         """Send a request; return the status, the JSON body (or bytes) and headers."""
-        url = f"{self.url}{API if api else ''}{path}"
+        url = f"{self.url}{API}{path}"
         kwargs: dict[str, Any] = {"headers": self._headers(headers), "timeout": TIMEOUT}
         if body is not None or method in ("POST", "PUT", "PATCH"):
             # reframe refuses a POST without a JSON content type, even when empty.
@@ -167,13 +165,6 @@ class ReframeClient:
         """GET /frames/<id>/media/<name>, unread, for streaming it on."""
         url = f"{self.url}{API}/frames/{frame_id}/media/{quote(name, safe='')}"
         return self._session.get(url, headers=self._headers(headers), timeout=STREAM_TIMEOUT)
-
-    async def engine(self) -> bytes:
-        """The slideshow engine module, /static/slideshow-engine.js."""
-        _, data, _ = await self._request("GET", ENGINE, api=False)
-        if not isinstance(data, bytes):
-            raise ReframeConnectionError("not the slideshow engine")
-        return data
 
     # Changing
 

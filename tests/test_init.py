@@ -58,7 +58,7 @@ async def test_devices(
     server = device_registry.async_get_device_by_identifier((DOMAIN, SERVER_ID), setup_integration.entry_id)
     assert server is not None
     assert server.name == "reframe"
-    assert server.sw_version == "0.1.9"
+    assert server.sw_version == "0.2.0"
     assert server.configuration_url == URL
 
     kitchen = device_registry.async_get_device_by_identifier((DOMAIN, "f-3a9c01"), setup_integration.entry_id)

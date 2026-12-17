@@ -7,14 +7,15 @@ from typing import Any
 
 import aiohttp
 from aiohttp import web
+from awesomeversion import AwesomeVersion
 
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 
 from .api import ReframeApiError, ReframeError
-from .const import LOGGER
+from .const import LOGGER, MIN_SERVER
 from .coordinator import ReframeCoordinator
-from .frames import ha_frame, loaded_coordinator
+from .frames import ha_frame
 
 BASE = "/api/reframe/{entry_id}"
 FRAME = BASE + "/frames/{frame_id}"
@@ -36,7 +37,7 @@ MEDIA_REPLY_HEADERS = (
 @callback
 def async_register_views(hass: HomeAssistant) -> None:
     """Register the views."""
-    for view in (PlaylistView, MediaView, ViewersView, EngineView):
+    for view in (PlaylistView, MediaView, ViewersView):
         hass.http.register_view(view())
 
 
@@ -73,6 +74,15 @@ class PlaylistView(HomeAssistantView):
         """GET the playlist, with its ETag."""
         if (coordinator := _frame(request, entry_id, frame_id)) is None:
             return _not_found()
+        version = coordinator.data.server.get("version")
+        if version and AwesomeVersion(version) < MIN_SERVER:
+            return _error(
+                ReframeApiError(
+                    HTTPStatus.CONFLICT,
+                    "server_too_old",
+                    f"Update reframe to {MIN_SERVER} or later to use this card.",
+                )
+            )
         etag = request.headers.get("If-None-Match")
         try:
             playlist, etag = await coordinator.client.playlist(frame_id, etag)
@@ -142,29 +152,3 @@ class ViewersView(HomeAssistantView):
         except ReframeError as err:
             return _error(err)
         return web.Response(status=HTTPStatus.NO_CONTENT)
-
-
-class EngineView(HomeAssistantView):
-    """reframe's slideshow engine module, kept for each server version."""
-
-    url = BASE + "/engine.js"
-    name = "api:reframe:engine"
-
-    def __init__(self) -> None:
-        """Start with nothing kept."""
-        self._kept: dict[str, tuple[str | None, bytes]] = {}
-
-    async def get(self, request: web.Request, entry_id: str) -> web.Response:
-        """GET the module."""
-        if (coordinator := loaded_coordinator(request.app[KEY_HASS], entry_id)) is None:
-            return _not_found()
-        version = coordinator.data.server.get("version")
-        kept = self._kept.get(entry_id)
-        if kept is None or kept[0] != version or version is None:
-            try:
-                kept = self._kept[entry_id] = (version, await coordinator.client.engine())
-            except ReframeError as err:
-                return _error(err)
-        return web.Response(
-            body=kept[1], content_type="text/javascript", headers={"Cache-Control": "no-cache"}
-        )
