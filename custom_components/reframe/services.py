@@ -42,7 +42,8 @@ def async_setup_services(hass: HomeAssistant) -> None:
         )
         return {ATTR_FRAME_ID: frame_id}
 
-    hass.services.async_register(
+    service.async_register_admin_service(
+        hass,
         DOMAIN,
         "add_frame",
         _add_frame,

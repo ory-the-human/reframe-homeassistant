@@ -105,7 +105,8 @@ a warning, and the device stays available.
 The integration brings a dashboard card that plays a Home Assistant frame's slideshow, with the
 frame's albums and settings from reframe: crossfades, photo pairs, orientation, space around
 photos, the date taken, and videos. Nothing to add in HACS or under Resources: the card is there
-once the integration is set up (reload the browser after installing or updating).
+once the integration is set up (reload the browser after installing or updating). It needs
+reframe 0.2.0 or later; on an older server it says to update reframe.
 
 1. Edit a dashboard and click **Add card → reframe frame**.
 2. Pick a frame. The list shows only Home Assistant frames, grouped by server when you have more
@@ -207,7 +208,8 @@ data:
 
 ### Action: `reframe.add_frame`
 
-Adds a Home Assistant frame in reframe and returns its id once its device is in Home Assistant:
+Adds a Home Assistant frame in reframe and returns its id once its device is in Home Assistant.
+It needs an administrator: a call from any other user is refused.
 
 ```yaml
 action: reframe.add_frame
@@ -229,11 +231,12 @@ Frames removed in reframe lose their device in Home Assistant. A frame's device 
 from Home Assistant while the frame is still in reframe.
 
 Home Assistant frames are played by the dashboard card, which never talks to reframe itself: the
-integration passes the playlist, photos and videos (with range requests), check-ins and the
-slideshow engine through views under `/api/reframe/`, behind Home Assistant's login. The card
-loads reframe's slideshow engine (the same code reframe's own slideshow page runs) and the photos
-and videos from paths Home Assistant signs for an hour. The card itself is served from
-`/reframe_static/` and added to every dashboard by the integration. So reframe's
+integration passes the playlist, photos and videos (with range requests) and check-ins through
+views under `/api/reframe/`, behind Home Assistant's login, and the card loads the photos and
+videos from paths Home Assistant signs for an hour. reframe's slideshow engine (the same code
+reframe's own slideshow page runs) ships inside the integration, a copy from the reframe release
+it's made for; nothing the card runs comes from the reframe server. The card and the engine are
+served from `/reframe_static/`, and the integration adds the card to every dashboard. So reframe's
 address, token and frame keys never reach the browser, and an `https` dashboard has no mixed
 content.
 

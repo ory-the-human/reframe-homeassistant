@@ -30,7 +30,6 @@ PNG = b"\x89PNG\r\n\x1a\nfake"
 JPEG = b"\xff\xd8\xff\xe0fake"
 # A video bigger than one streamed chunk.
 VIDEO = bytes(range(256)) * 1000
-ENGINE_JS = b"export function start(root, options) {}\n"
 PLAYLIST = {
     "display": {"interval": 15, "layout": "pair"},
     "page_version": "7",
@@ -90,7 +89,6 @@ class FakeReframe:
         mock.get(re.compile(r"/api/v1/frames/[^/]+/screenshot\.png$"), side_effect=self._screenshot)
         mock.get(re.compile(r"/api/v1/frames/[^/]+/playlist$"), side_effect=self._playlist)
         mock.get(re.compile(r"/api/v1/frames/[^/]+/media/[^/]+$"), side_effect=self._media)
-        mock.get(f"{URL}/static/slideshow-engine.js", side_effect=self._engine)
         for method in ("post", "put", "patch", "delete"):
             mock.request(method, re.compile(r"/api/v1/"), side_effect=self._change)
 
@@ -196,11 +194,6 @@ class FakeReframe:
             )
             return self._reply(method, url, 206, part, **headers)
         return self._reply(method, url, 200, body, **{**headers, "Content-Length": str(len(body))})
-
-    async def _engine(self, method: str, url: Any, data: Any) -> AiohttpClientMockResponse:
-        if self.down:
-            return AiohttpClientMockResponse(method, url, exc=ClientConnectionError("down"))
-        return self._reply(method, url, body=ENGINE_JS, **{"Content-Type": "text/javascript; charset=utf-8"})
 
     def _create(self, method: str, url: Any, data: Any) -> AiohttpClientMockResponse:
         names = {a["id"]: a["name"] for a in self.albums}

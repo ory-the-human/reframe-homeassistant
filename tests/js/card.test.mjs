@@ -10,6 +10,8 @@ const flush = async () => {
 
 let entryCount = 0;
 
+const ENGINE_URL = new URL("../../custom_components/reframe/frontend/slideshow-engine.js", import.meta.url).href;
+
 const emptyPlaylist = () => new Response(JSON.stringify({ items: [] }), { headers: { ETag: '"p1"' } });
 
 function setUp({ playlist = emptyPlaylist, engineFails = 0 } = {}) {
@@ -38,7 +40,6 @@ function setUp({ playlist = emptyPlaylist, engineFails = 0 } = {}) {
     fetchWithAuth: async (path, init = {}) => {
       fetches.push({ path, init });
       if (path.endsWith("/playlist")) return playlist(init);
-      if (path.endsWith("/engine.js")) return new Response("", { status: 502 });
       return new Response(null, { status: 204 });
     },
   };
@@ -81,25 +82,16 @@ function setUp({ playlist = emptyPlaylist, engineFails = 0 } = {}) {
 beforeEach(() => mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000_000 }));
 afterEach(() => mock.timers.reset());
 
-test("loads the engine from a signed path and stops it", async () => {
+test("imports the engine next to the card and stops it", async () => {
   const t = setUp();
   await t.session.start();
-  assert.deepEqual(t.ws[0], { type: "auth/sign_path", path: `/api/reframe/${t.entryId}/engine.js`, expires: 3600 });
-  assert.deepEqual(t.imports, [`http://ha.local/api/reframe/${t.entryId}/engine.js?authSig=s1`]);
+  assert.deepEqual(t.imports, [ENGINE_URL]);
+  assert.deepEqual(t.ws, []);
   assert.equal(t.engine.started.length, 1);
   assert.equal(t.engine.started[0].root, t.root);
 
-  // The module is imported once per server.
-  const other = new FrameSession({
-    hass: t.hass, entryId: t.entryId, frameId: "f-2", root: t.root, doc: t.doc, storage: t.storage,
-    importModule: t.session.importModule,
-  });
-  await other.start();
-  assert.equal(t.imports.length, 1);
-  other.stop();
-
   t.session.stop();
-  assert.equal(t.engine.stopped, 2);
+  assert.equal(t.engine.stopped, 1);
   assert.ok(t.root.cleared > 0);
 });
 
@@ -109,14 +101,14 @@ test("media URLs are signed, encoded, kept, and signed again before they expire"
   const { mediaUrl } = t.engine.started[0].options;
   const url = await mediaUrl({ name: "my photo #1.jpg" });
   const path = `/api/reframe/${t.entryId}/frames/f-1/media/my%20photo%20%231.jpg`;
-  assert.equal(url, `http://ha.local${path}?authSig=s2`);
+  assert.equal(url, `http://ha.local${path}?authSig=s1`);
   assert.deepEqual(t.ws.at(-1), { type: "auth/sign_path", path, expires: 3600 });
 
   assert.equal(await mediaUrl({ name: "my photo #1.jpg" }), url);
-  assert.equal(t.ws.length, 2);
+  assert.equal(t.ws.length, 1);
 
   mock.timers.tick(51 * 60 * 1000);
-  assert.equal(await mediaUrl({ name: "my photo #1.jpg" }), `http://ha.local${path}?authSig=s3`);
+  assert.equal(await mediaUrl({ name: "my photo #1.jpg" }), `http://ha.local${path}?authSig=s2`);
   t.session.stop();
 });
 
@@ -154,6 +146,11 @@ test("the playlist comes through fetchWithAuth, with its ETag", async () => {
   await assert.rejects(playlist());
   assert.match(t.messages.at(-1), /Can't reach reframe/);
 
+  const tooOld = "Update reframe to 0.2.0 or later to use this card.";
+  reply = () => new Response(JSON.stringify({ error: { code: "server_too_old", message: tooOld } }), { status: 409 });
+  await assert.rejects(playlist());
+  assert.equal(t.messages.at(-1), tooOld);
+
   reply = () => new Response(JSON.stringify({ items: [] }), { headers: { ETag: '"p2"' } });
   await playlist();
   assert.equal(t.messages.at(-1), null);
@@ -164,7 +161,7 @@ test("an engine that won't load is reported and tried again", async () => {
   const t = setUp({ engineFails: 1 });
   await t.session.start();
   assert.equal(t.engine.started.length, 0);
-  assert.match(t.messages.at(-1), /Can't reach reframe/);
+  assert.match(t.messages.at(-1), /Can't reach Home Assistant/);
 
   mock.timers.tick(30 * 1000);
   await flush();

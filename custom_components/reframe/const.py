@@ -11,3 +11,6 @@ UPDATE_INTERVAL = timedelta(seconds=10)
 FOLLOW_UP_DELAY = 6
 
 MANUFACTURER = "reframe"
+
+# The reframe release frontend/slideshow-engine.js comes from.
+MIN_SERVER = "0.2.0"
